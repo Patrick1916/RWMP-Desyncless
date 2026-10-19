@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using HarmonyLib;
+using Multiplayer.Client.AsyncTime;
 using Multiplayer.Client.Comp;
 using Multiplayer.Client.Factions;
 using Multiplayer.Client.Patches;
@@ -161,6 +162,10 @@ namespace Multiplayer.Client
                     Log.Error(e.ToString());
                 }
 
+                // The world tick (vanilla DoSingleTick) already ticks the story watcher once per game tick, ticking it
+                // here too made adaptation and pop adaptation grow once more per map. Only resolve the colonists downed
+                // during this map tick, which vanilla does later in the same tick.
+                StoryWatcherMapTick.downedOnly = true;
                 try
                 {
                     Find.StoryWatcher.StoryWatcherTick();
@@ -168,6 +173,10 @@ namespace Multiplayer.Client
                 catch (Exception e)
                 {
                     Log.Error(e.ToString());
+                }
+                finally
+                {
+                    StoryWatcherMapTick.downedOnly = false;
                 }
 
                 try
