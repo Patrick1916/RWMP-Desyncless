@@ -72,8 +72,12 @@ public abstract class AsyncConnectionState(ConnectionBase connection) : MpConnec
         ServerLog.Verbose($"{connection} waiting for {PacketTypeInfo<T>.Id}");
 
         packetAwaitable = TypedPacketAwaitable<T>(out var task, announcePacketFailure: false);
-        return task
-            .ContinueWith(finishedTask => (T)finishedTask.Result!, TaskContinuationOptions.OnlyOnRanToCompletion);
+        // Stay on the thread which received the packet. Players joining on other threads would race with each other and
+        // with commands being issued in the meantime.
+        return task.ContinueWith(
+            finishedTask => (T)finishedTask.Result!,
+            TaskContinuationOptions.OnlyOnRanToCompletion | TaskContinuationOptions.ExecuteSynchronously
+        );
     }
 
     /// <summary>
