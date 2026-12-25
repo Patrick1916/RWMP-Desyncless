@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using Multiplayer.Client.Colonies;
 using Multiplayer.Client.Factions;
 using Multiplayer.Client.Util;
 using Multiplayer.Common.Networking.Packet;
@@ -61,7 +62,7 @@ namespace Multiplayer.Client
 
         private static void DrawFactionChooser(Rect inRect)
         {
-            var allPlayerFactions = Find.FactionManager.AllFactions.Where(f => f.IsPlayer).Where(f => f.name != "Spectator");
+            var allPlayerFactions = Find.FactionManager.AllFactions.Where(f => f.IsPlayer).Where(f => f.name != "Spectator" && !ColonySync.IsForeign(f));
 
             // Join Faction Headline
             inRect.yMin += 5f;

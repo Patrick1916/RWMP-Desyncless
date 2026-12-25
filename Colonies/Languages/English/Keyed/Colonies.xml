@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<LanguageData>
+  <MpSeparateColonies>Separate colonies</MpSeparateColonies>
+  <MpSeparateColoniesDesc>Every player simulates only their own colony and just gets told about the others. Colonies can't desync from each other this way.\n\nPlayers see each other's settlements and caravans on the world map and can give each other goods, but can't visit each other's maps.\n\nRequires multifaction. Can't be changed after the game was hosted with it.</MpSeparateColoniesDesc>
+  <MpColonyNotice>{0}: {1}</MpColonyNotice>
+  <MpColonyGiveGoods>Give goods</MpColonyGiveGoods>
+  <MpColonyGiveGoodsDesc>Hand over everything this caravan carries, except food, to the other player. They will receive it in drop pods, even if they aren't online right now.</MpColonyGiveGoodsDesc>
+  <MpColonyGiveGoodsNothing>This caravan carries nothing but food.</MpColonyGiveGoodsNothing>
+  <MpColonyGiveGoodsConfirm>Give the following to {0}?\n\n{1}</MpColonyGiveGoodsConfirm>
+  <MpColonyGoodsGiven>Goods sent to {0}.</MpColonyGoodsGiven>
+  <MpColonyGoodsReceivedLabel>Goods from {0}</MpColonyGoodsReceivedLabel>
+  <MpColonyGoodsReceived>{0} has sent you:\n\n{1}</MpColonyGoodsReceived>
+  <MpColonyCaravanOf>{0} ({1})</MpColonyCaravanOf>
+</LanguageData>

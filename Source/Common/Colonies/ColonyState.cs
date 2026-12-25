@@ -14,12 +14,14 @@ public record struct ColonyState : IPacketBufferable
     public List<ColonyWorldObject> settlements;
     public List<ColonyWorldObject> caravans;
 
-    private const int MaxWorldObjects = 1000;
+    // Has to fit into a command
+    public const int MaxWorldObjects = 200;
+    public const int MaxNameLength = 64;
 
     public void Bind(PacketBuffer buf)
     {
         buf.Bind(ref factionId);
-        buf.Bind(ref factionName, maxLength: 256);
+        buf.Bind(ref factionName, MaxNameLength);
         buf.Bind(ref r);
         buf.Bind(ref g);
         buf.Bind(ref b);
@@ -54,6 +56,6 @@ public record struct ColonyWorldObject(int id, int tile, int layer, string name)
         buf.Bind(ref id);
         buf.Bind(ref tile);
         buf.Bind(ref layer);
-        buf.Bind(ref name, maxLength: 256);
+        buf.Bind(ref name, ColonyState.MaxNameLength);
     }
 }

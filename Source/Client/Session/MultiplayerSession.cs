@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using LudeonTK;
+using Multiplayer.Client.Colonies;
 using Multiplayer.Client.Networking;
 using Multiplayer.Client.Util;
 using Multiplayer.Common;
@@ -53,6 +54,9 @@ namespace Multiplayer.Client
 
         public IConnector connector;
         public bool isStandaloneServer;
+        public bool separateColonies;
+        public int colonySlot;
+        public List<byte[]> savedColonies = []; // The other players' colonies from the loaded save
         public float autosaveInterval;
         public AutosaveUnit autosaveUnit;
         public bool ConnectedToStandaloneServer => client != null && isStandaloneServer;
@@ -150,6 +154,7 @@ namespace Multiplayer.Client
         public void Update()
         {
             locationPings.UpdatePing();
+            ColonySync.Update();
         }
     }
 }

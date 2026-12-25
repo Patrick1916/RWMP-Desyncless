@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.ComponentModel;
 using System.IO;
 using System.Xml;
 using System.Xml.Schema;
@@ -22,6 +23,9 @@ public class ReplayInfo
 
     public XmlBool asyncTime;
     public bool multifaction;
+
+    [DefaultValue(false)]
+    public bool separateColonies;
 
     public static byte[] Write(ReplayInfo info)
     {

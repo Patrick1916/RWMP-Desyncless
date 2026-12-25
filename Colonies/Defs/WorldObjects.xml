@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<Defs>
+
+  <!-- Shows another player's caravan. It has no pawns, those only exist in that player's world. -->
+  <WorldObjectDef>
+    <defName>MpColonyCaravan</defName>
+    <label>caravan</label>
+    <description>A caravan of another player.</description>
+    <worldObjectClass>Multiplayer.Client.Colonies.ColonyCaravanMarker</worldObjectClass>
+    <selectable>true</selectable>
+    <expandingIcon>true</expandingIcon>
+    <expandingIconPriority>50</expandingIconPriority>
+    <useDynamicDrawer>true</useDynamicDrawer>
+  </WorldObjectDef>
+
+</Defs>

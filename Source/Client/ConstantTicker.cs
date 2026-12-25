@@ -1,5 +1,6 @@
 using System;
 using HarmonyLib;
+using Multiplayer.Client.Colonies;
 using Multiplayer.Client.Desyncs;
 using Multiplayer.Common;
 using Multiplayer.Common.Networking.Packet;
@@ -50,7 +51,9 @@ namespace Multiplayer.Client
             // When connected to a remote standalone server, the client drives
             // the autosave timer using the interval received at connection time
             // (from the server's TOML settings via ServerProtocolOkPacket).
-            if (Multiplayer.session?.ConnectedToStandaloneServer == true)
+            // With separate colonies, everyone saves their own.
+            if (Multiplayer.session?.ConnectedToStandaloneServer == true ||
+                ColonySync.Active && Multiplayer.LocalServer == null)
             {
                 var session = Multiplayer.session;
                 if (session.autosaveInterval <= 0)
@@ -119,7 +122,7 @@ namespace Multiplayer.Client
 
                 try
                 {
-                    if (!TickPatch.Simulating && (Multiplayer.LocalServer != null || Multiplayer.arbiterInstance))
+                    if (!TickPatch.Simulating && !ColonySync.Active && (Multiplayer.LocalServer != null || Multiplayer.arbiterInstance))
                         Multiplayer.Client.SendFragmented(
                             new ClientSyncInfoPacket { SyncOpinion = opinion.ToNet() }.Serialize());
                 }

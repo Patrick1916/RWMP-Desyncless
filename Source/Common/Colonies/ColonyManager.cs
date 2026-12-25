@@ -12,9 +12,6 @@ namespace Multiplayer.Common;
 /// </summary>
 public class ColonyManager(MultiplayerServer server)
 {
-    /// The colony in the world the server was started with
-    public const int BaseSlot = 0;
-
     /// Ids are split into ranges of this size, see <see cref="Colony.slot"/>
     public const int IdsPerSlot = 100_000_000;
     public const int MaxSlots = int.MaxValue / IdsPerSlot;
@@ -40,6 +37,12 @@ public class ColonyManager(MultiplayerServer server)
                 return colonies.Values.OrderBy(c => c.slot).ToList();
         }
     }
+
+    public static int SlotOf(int factionId) => factionId / IdsPerSlot;
+
+    /// The slot of the colony in the world the server was started with. Not the first one if somebody hosts a save they
+    /// made while playing on another player's server.
+    public int BaseSlot => SlotOf(server.worldData.hostFactionId);
 
     private Colony? BaseColony => colonies.Values.FirstOrDefault(c => c.slot == BaseSlot);
 
@@ -112,7 +115,7 @@ public class ColonyManager(MultiplayerServer server)
     public void SetBaseSnapshot(ServerPlayer player)
     {
         lock (sync)
-            if (Get(player.Username) is { slot: BaseSlot, HasSnapshot: false } colony)
+            if (Get(player.Username) is { HasSnapshot: false } colony && colony.slot == BaseSlot)
                 colony.SetSnapshot(server.startingTimer, server.worldData.savedGame!, server.worldData.sessionData,
                     server.worldData.mapData);
     }
@@ -214,8 +217,10 @@ public class ColonyManager(MultiplayerServer server)
         if (state.factionId != colony.factionId || state.factionId == server.worldData.spectatorFactionId)
             return;
 
-        colony.publicState = state;
+        // Clients send it again after reconnecting
         var data = state.Serialize();
+        if (colony.publicState?.Serialize().AsSpan().SequenceEqual(data) == true) return;
+        colony.publicState = state;
 
         // Players who are offline get it when they join
         foreach (var other in server.playerManager.Players.Where(p => p.hasJoined && p != player))
@@ -226,6 +231,12 @@ public class ColonyManager(MultiplayerServer server)
     public void HandleTransfer(ServerPlayer player, ClientColonyTransferPacket packet)
     {
         if (Get(player.Username) is not { } source) return;
+
+        if (packet.data.Length > ClientColonyTransferPacket.MaxDataLength)
+        {
+            ServerLog.Error($"Transfer from {player.Username} is too big: {packet.data.Length}");
+            return;
+        }
 
         var target = All.FirstOrDefault(c => c != source && c.factionId == packet.targetFactionId);
         if (target == null)

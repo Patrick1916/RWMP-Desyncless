@@ -1,5 +1,7 @@
+using System.IO.Compression;
 using Multiplayer.Common;
 using Multiplayer.Common.Networking.Packet;
+using Multiplayer.Common.Util;
 
 namespace Tests;
 
@@ -134,7 +136,7 @@ public class SeparateColoniesTest
         var host = JoinHost();
         var friend = Join("friend");
 
-        Assert.That(host.colony.slot, Is.EqualTo(ColonyManager.BaseSlot));
+        Assert.That(host.colony.slot, Is.EqualTo(0));
         Assert.That(host.colony.fresh, Is.False);
         Assert.That(host.colony.mapData, Has.Count.EqualTo(1));
 
@@ -408,6 +410,55 @@ public class SeparateColoniesTest
         {
             Directory.Delete(dir, true);
         }
+    }
+
+    [Test]
+    public void HostedSaveCanMoveToStandaloneServer()
+    {
+        JoinHost();
+        JoinFriend();
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            var savePath = Path.Combine(dir, "save.zip");
+            using (var zip = ZipFile.Open(savePath, ZipArchiveMode.Create))
+            {
+                var info = new ReplayInfo
+                {
+                    name = "Moved", playerFaction = HostFaction, spectatorFaction = SpectatorFaction,
+                    multifaction = true, separateColonies = true, sections = [new ReplaySection(0, 700)]
+                };
+                zip.AddEntry("world/000_save", new byte[] { 1 });
+                zip.AddEntry("maps/000_0_save", new byte[] { 3 });
+                zip.AddEntry("info", ReplayInfo.Write(info));
+                foreach (var (username, data) in server.colonies.SerializeAllExcept("host"))
+                    zip.AddEntry($"{StandalonePersistence.ReplayColoniesDir}/{username}", data);
+            }
+
+            server = CreateServer(standalone: true);
+            server.settings.separateColonies = false;
+            var persistence = server.persistence = new StandalonePersistence(dir);
+            Assert.That(persistence.TryLoadWorld(server, savePath), Is.True);
+
+            Assert.That(server.colonies.Enabled, Is.True);
+            Assert.That(Join("friend").player.FactionId, Is.EqualTo(FriendFaction));
+            var host = Join("host");
+            Assert.That(host.player.FactionId, Is.EqualTo(HostFaction));
+            Assert.That(host.colony.clock, Is.EqualTo(700));
+            Assert.That(host.colony.mapData.Keys, Is.EqualTo(new[] { 0 }));
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [Test]
+    public void HostingSaveOfAnotherSlotKeepsIdsApart()
+    {
+        server.worldData.hostFactionId = FriendFaction;
+        Assert.That(JoinHost().colony.slot, Is.EqualTo(1));
+        Assert.That(Join("friend").colony.slot, Is.EqualTo(2));
     }
 
     [Test]

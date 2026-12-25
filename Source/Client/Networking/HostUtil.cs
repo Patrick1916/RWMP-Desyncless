@@ -61,6 +61,9 @@ namespace Multiplayer.Client
             {
                 myFactionId = Faction.OfPlayer.loadID,
                 gameName = settings.gameName,
+                separateColonies = settings.separateColonies && settings.multifaction,
+                colonySlot = ColonyManager.SlotOf(Faction.OfPlayer.loadID),
+                savedColonies = Multiplayer.session?.savedColonies ?? [],
                 dataSnapshot = Multiplayer.session?.dataSnapshot // This is the case when hosting from a replay
             };
 
@@ -78,6 +81,15 @@ namespace Multiplayer.Client
                 localServer.gameTimer = TickPatch.Timer;
                 localServer.startingTimer = TickPatch.Timer;
             }
+
+            if (fromReplay && localServer.colonies.Enabled)
+                foreach (var colony in Multiplayer.session.savedColonies.Select(Colony.Deserialize))
+                {
+                    if (colony.username == localServer.hostUsername)
+                        Log.Error($"Multiplayer: not loading the saved colony of {colony.username} because the host uses the same name");
+                    else
+                        localServer.colonies.Add(colony);
+                }
 
             var initData = ClientJoiningState.CreateInitDataPacket(settings.syncConfigs);
             localServer.StartInitData().SetResult(ServerInitData.FromNet(initData));
@@ -108,7 +120,7 @@ namespace Multiplayer.Client
             Multiplayer.GameComp.asyncTime = settings.asyncTime;
             Multiplayer.GameComp.multifaction = settings.multifaction;
             Multiplayer.GameComp.debugMode = settings.debugMode;
-            Multiplayer.GameComp.logDesyncTraces = settings.desyncTraces;
+            Multiplayer.GameComp.logDesyncTraces = settings.desyncTraces && !Multiplayer.session.separateColonies;
             Multiplayer.GameComp.pauseOnLetter = settings.pauseOnLetter;
             Multiplayer.GameComp.timeControl = settings.timeControl;
         }
@@ -187,7 +199,7 @@ namespace Multiplayer.Client
 
         private static LocalConnection CreateLocalClient(ServerSettings settings)
         {
-            if (settings.arbiter)
+            if (settings.arbiter && !Multiplayer.session.separateColonies)
                 StartArbiter();
 
             var (client, server) = LocalConnection.Paired(Multiplayer.username);

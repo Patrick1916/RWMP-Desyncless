@@ -35,7 +35,7 @@ public record struct ClientColonyStatePacket(ColonyState state) : IPacket
 [PacketDefinition(Packets.Client_ColonyTransfer, allowFragmented: true)]
 public record struct ClientColonyTransferPacket : IPacket
 {
-    public const int MaxDataLength = 8_388_608;
+    public const int MaxDataLength = 60_000; // Gets forwarded as a command;
 
     // Has to be the same when the sender replays its commands after reconnecting
     public string transferId;

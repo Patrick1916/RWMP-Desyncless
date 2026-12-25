@@ -32,6 +32,7 @@ namespace Multiplayer.Client
 
         private bool asyncTimeLocked;
         private bool multifactionLocked;
+        private bool separateColoniesLocked;
 
         private float height;
 
@@ -65,6 +66,10 @@ namespace Multiplayer.Client
 
             if (serverSettings.multifaction)
                 multifactionLocked = true;
+
+            // The colonies of a save can't be merged or split up afterwards
+            if (file?.separateColonies ?? Multiplayer.session?.separateColonies ?? false)
+                serverSettings.separateColonies = separateColoniesLocked = true;
 
             var localAddr = Endpoints.GetLocalIpAddress() ?? "127.0.0.1";
             serverSettings.lanAddress = localAddr;
@@ -234,6 +239,12 @@ namespace Multiplayer.Client
 
             // Multifaction
             MpUI.CheckboxLabeled(entry.Width(CheckboxWidth), $"Multifaction:  ", ref serverSettings.multifaction, order: ElementOrder.Right, disabled: multifactionLocked);
+            entry = entry.Down(30);
+
+            // Separate colonies
+            if (!serverSettings.multifaction) serverSettings.separateColonies = false;
+            TooltipHandler.TipRegion(entry.Width(CheckboxWidth), "MpSeparateColoniesDesc".Translate());
+            MpUI.CheckboxLabeled(entry.Width(CheckboxWidth), $"{"MpSeparateColonies".Translate()}:  ", ref serverSettings.separateColonies, order: ElementOrder.Right, disabled: separateColoniesLocked || !serverSettings.multifaction);
             entry = entry.Down(30);
 
             // Async time

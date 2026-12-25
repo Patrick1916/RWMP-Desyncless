@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Ionic.Zlib;
+using Multiplayer.Client.Colonies;
 using Multiplayer.Client.Desyncs;
 using Multiplayer.Client.Saving;
 using Multiplayer.Common;
@@ -210,12 +211,17 @@ namespace Multiplayer.Client
         {
             var playerId = packet.playerId;
             var factionId = packet.factionId;
-            Session.GetPlayerInfo(playerId).factionId = factionId;
+            if (Session.GetPlayerInfo(playerId) is { } player)
+                player.factionId = factionId;
 
             if (Session.playerId == playerId)
             {
                 Multiplayer.game.ChangeRealPlayerFaction(factionId);
                 Session.myFactionId = factionId;
+
+                // Don't let a newly founded colony get lost
+                if (ColonySync.Active)
+                    LongEventHandler.QueueLongEvent(() => ColonySync.UploadSnapshot(), "MpSaving", false, null);
             }
         }
     }

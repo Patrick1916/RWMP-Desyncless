@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
+using Multiplayer.Client.Colonies;
 using Multiplayer.Client.Comp;
 using Multiplayer.Client.Desyncs;
 using Multiplayer.Client.Factions;
@@ -231,6 +232,16 @@ public class AsyncWorldTimeComp : IExposable, ITickable
                 var playerId = data.ReadInt32();
                 var canUseDevMode = data.ReadBool();
                 Multiplayer.GameComp.playerData[playerId] = new PlayerData { canUseDevMode = canUseDevMode };
+            }
+
+            if (cmdType == CommandType.ColonyState)
+            {
+                ColonySync.ApplyState(ColonyState.Deserialize(cmd.data));
+            }
+
+            if (cmdType == CommandType.ColonyTransfer)
+            {
+                ColonyTransfers.Receive(data, cmd.GetFaction());
             }
 
             if (cmdType == CommandType.PlayerCount)

@@ -12,6 +12,9 @@ namespace Multiplayer.Common;
 /// </summary>
 public class StandalonePersistence
 {
+    /// Where a save made by a hosting player keeps the colonies of the others
+    public const string ReplayColoniesDir = "colonies";
+
     public string SavedDir { get; }
 
     private string MapsDir => Path.Combine(SavedDir, "maps");
@@ -76,6 +79,10 @@ public class StandalonePersistence
                 AtomicWrite(Path.Combine(MapsDir, $"{mapId}_cmds.dat"), ReadEntry(entry));
         }
 
+        foreach (var entry in zip.Entries)
+            if (entry.FullName.StartsWith(ReplayColoniesDir + "/") && entry.Name.Length > 0)
+                WriteColony(Colony.Deserialize(ReadEntry(entry)));
+
         // Info/metadata
         var infoEntry = zip.GetEntry("info");
         if (infoEntry != null)
@@ -97,6 +104,43 @@ public class StandalonePersistence
         AtomicWrite(SessionPath, Array.Empty<byte>());
 
         ServerLog.Log($"Seeded Saved/ directory from {zipPath}");
+    }
+
+    /// <summary>
+    /// Prepare a server to run the world in the Saved/ directory, seeding it from the save if there is none yet.
+    /// </summary>
+    /// <returns>False if there is neither</returns>
+    public bool TryLoadWorld(MultiplayerServer server, string saveZipPath)
+    {
+        if (!HasValidState())
+        {
+            if (!File.Exists(saveZipPath))
+                return false;
+
+            ServerLog.Log($"Seeding Saved/ directory from {saveZipPath}...");
+            SeedFromSaveZip(saveZipPath);
+        }
+
+        var info = LoadInto(server);
+        if (info != null)
+        {
+            server.settings.gameName = info.name;
+            server.worldData.hostFactionId = info.playerFaction;
+            if (server.settings.multifaction && info.spectatorFaction == 0)
+                ServerLog.Error("Multifaction is enabled but the save doesn't contain spectator faction id.");
+            server.worldData.spectatorFactionId = info.spectatorFaction;
+
+            if (info.separateColonies && !server.settings.separateColonies)
+            {
+                ServerLog.Log("Enabling separateColonies because the save was made with it.");
+                server.settings.separateColonies = true;
+            }
+        }
+
+        if (server.colonies.Enabled)
+            LoadColonies(server);
+
+        return true;
     }
 
     /// <summary>

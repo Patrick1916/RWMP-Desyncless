@@ -2,6 +2,7 @@
 using System.Diagnostics;
 using System.Linq;
 using Ionic.Zlib;
+using Multiplayer.Client.Colonies;
 using Multiplayer.Client.Saving;
 using Multiplayer.Client.Patches;
 using Multiplayer.Common;
@@ -79,6 +80,14 @@ public class ClientLoadingState(ConnectionBase connection) : ClientBaseState(con
         int remoteSentCmds = data.ReadInt32();
         bool serverFrozen = data.ReadBool();
 
+        var separateColonies = Multiplayer.session.separateColonies = data.ReadBool();
+        var freshColony = false;
+        if (separateColonies)
+        {
+            Multiplayer.session.colonySlot = data.ReadInt32();
+            freshColony = data.ReadBool();
+        }
+
         byte[] worldData = GZipStream.UncompressBuffer(data.ReadPrefixedBytes());
         byte[] sessionData = GZipStream.UncompressBuffer(data.ReadPrefixedBytes());
 
@@ -146,6 +155,9 @@ public class ClientLoadingState(ConnectionBase connection) : ClientBaseState(con
         Stopwatch watch = Stopwatch.StartNew();
         Loader.ReloadGame(mapsToLoad, true, () =>
         {
+            if (freshColony)
+                ColonySync.PrepareFreshWorld();
+
             foreach (var opinion in initialOpinions)
             {
                 Multiplayer.game.sync.AddClientOpinionAndCheckDesync(opinion);

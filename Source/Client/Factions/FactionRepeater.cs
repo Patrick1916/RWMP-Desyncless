@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
+using Multiplayer.Client.Colonies;
 using Multiplayer.Client.Factions;
 using RimWorld;
 using Verse;
@@ -21,6 +22,10 @@ namespace Multiplayer.Client
             foreach (var (id, data) in factionIdToData)
             {
                 if (id == spectatorId)
+                    continue;
+
+                // The other players' storytellers run in their own worlds
+                if (map == null && ColonySync.Active && !ColonySync.IsOwn(id))
                     continue;
 
                 map.PushFaction(id);

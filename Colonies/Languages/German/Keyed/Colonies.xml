@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<LanguageData>
+  <MpSeparateColonies>Getrennte Kolonien</MpSeparateColonies>
+  <MpSeparateColoniesDesc>Jeder Spieler berechnet nur seine eigene Kolonie und bekommt von den anderen nur mitgeteilt, was passiert. Zwischen den Kolonien sind so keine Desyncs möglich.\n\nSpieler sehen die Siedlungen und Karawanen der anderen auf der Weltkarte und können sich Waren schicken, aber die Karten der anderen nicht betreten.\n\nBenötigt Multifaction. Lässt sich nicht mehr ändern, sobald das Spiel damit gehostet wurde.</MpSeparateColoniesDesc>
+  <MpColonyNotice>{0}: {1}</MpColonyNotice>
+  <MpColonyGiveGoods>Waren übergeben</MpColonyGiveGoods>
+  <MpColonyGiveGoodsDesc>Übergibt alles, was diese Karawane trägt, außer Nahrung, an den anderen Spieler. Er erhält es per Landekapsel, auch wenn er gerade nicht online ist.</MpColonyGiveGoodsDesc>
+  <MpColonyGiveGoodsNothing>Diese Karawane trägt nur Nahrung.</MpColonyGiveGoodsNothing>
+  <MpColonyGiveGoodsConfirm>Folgendes an {0} übergeben?\n\n{1}</MpColonyGiveGoodsConfirm>
+  <MpColonyGoodsGiven>Waren an {0} geschickt.</MpColonyGoodsGiven>
+  <MpColonyGoodsReceivedLabel>Waren von {0}</MpColonyGoodsReceivedLabel>
+  <MpColonyGoodsReceived>{0} hat dir geschickt:\n\n{1}</MpColonyGoodsReceived>
+  <MpColonyCaravanOf>{0} ({1})</MpColonyCaravanOf>
+</LanguageData>

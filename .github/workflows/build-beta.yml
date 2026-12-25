@@ -54,7 +54,7 @@ jobs:
       run: |
         sed -i "s/<name>\(.*\)<\/name>\$/<name>\1 [Continuous]<\/name>/" About/About.xml
         mkdir -p output/Multiplayer
-        mv About/ 1.7/ Defs/ Languages/ Textures/ LoadFolders.xml output/Multiplayer
+        mv About/ 1.7/ Colonies/ Defs/ Languages/ Textures/ LoadFolders.xml output/Multiplayer
         cd output/
         zip -r ../Multiplayer-beta.zip Multiplayer/
         zip -r ../Server-beta.zip Server/

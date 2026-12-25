@@ -101,6 +101,7 @@ namespace Multiplayer.Client
         public int protocol;
         public bool asyncTime;
         public bool multifaction;
+        public bool separateColonies;
 
         public bool HasRwVersion => rwVersion != null;
 
@@ -157,6 +158,7 @@ namespace Multiplayer.Client
                 saveFile.modNames = replay.info.modNames.ToArray();
                 saveFile.asyncTime = replay.info.asyncTime;
                 saveFile.multifaction = replay.info.multifaction;
+                saveFile.separateColonies = replay.info.separateColonies;
             }
             else
             {

@@ -13,6 +13,8 @@ namespace Multiplayer.Client
 {
     public class Replay
     {
+        private const string ColoniesDir = StandalonePersistence.ReplayColoniesDir;
+
         public ReplayInfo info;
 
         private Replay(FileInfo file) => this.file = file;
@@ -43,6 +45,10 @@ namespace Multiplayer.Client
             zip.AddEntry($"world/{sectionId}_save", gameData.GameData);
             info.sections.Add(new ReplaySection(gameData.CachedAtTime, TickPatch.Timer));
 
+            if (Multiplayer.LocalServer is { colonies: { Enabled: true } colonies } server)
+                foreach (var (username, data) in colonies.SerializeAllExcept(server.hostUsername))
+                    zip.AddEntry($"{ColoniesDir}/{username}", data);
+
             zip.AddEntry("info", ReplayInfo.Write(info));
         }
 
@@ -55,6 +61,12 @@ namespace Multiplayer.Client
             info = ReplayInfo.Read(infoFile.GetBytes());
 
             return true;
+        }
+
+        public List<byte[]> LoadColonies()
+        {
+            using var zip = OpenZipRead();
+            return zip.GetEntries($"{ColoniesDir}/*").Select(e => e.GetBytes()).ToList();
         }
 
         public GameDataSnapshot LoadGameData(int sectionId)
@@ -112,7 +124,8 @@ namespace Multiplayer.Client
                     modIds = LoadedModManager.RunningModsListForReading.Select(m => m.PackageId).ToList(),
                     modNames = LoadedModManager.RunningModsListForReading.Select(m => m.Name).ToList(),
                     asyncTime = Multiplayer.GameComp.asyncTime,
-                    multifaction = Multiplayer.GameComp.multifaction
+                    multifaction = Multiplayer.GameComp.multifaction,
+                    separateColonies = Multiplayer.session.separateColonies
                 }
             };
 
@@ -137,6 +150,10 @@ namespace Multiplayer.Client
             session.dataSnapshot = replay.LoadGameData(sectionIndex);
 
             // todo ensure everything is read correctly
+
+            session.separateColonies = replay.info.separateColonies;
+            session.colonySlot = ColonyManager.SlotOf(replay.info.playerFaction);
+            session.savedColonies = replay.LoadColonies();
 
             session.myFactionId = replay.info.playerFaction;
             session.replayTimerStart = replay.info.sections[sectionIndex].start;

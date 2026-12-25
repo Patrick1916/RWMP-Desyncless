@@ -102,6 +102,12 @@ public static class ServerSettingsUI
             order: ElementOrder.Right, disabled: multifactionLocked);
         entry = entry.Down(30);
 
+        if (!settings.multifaction) settings.separateColonies = false;
+        TooltipHandler.TipRegion(entry.Width(CheckboxWidth), "MpSeparateColoniesDesc".Translate());
+        MpUI.CheckboxLabeled(entry.Width(CheckboxWidth), $"{"MpSeparateColonies".Translate()}:  ", ref settings.separateColonies,
+            order: ElementOrder.Right, disabled: !settings.multifaction);
+        entry = entry.Down(30);
+
         TooltipHandler.TipRegion(entry.Width(CheckboxWidth), $"{"MpAsyncTimeDesc".Translate()}\n\n{"MpExperimentalFeature".Translate()}");
         MpUI.CheckboxLabeled(entry.Width(CheckboxWidth), $"{"MpAsyncTime".Translate()}:  ", ref settings.asyncTime,
             order: ElementOrder.Right, disabled: asyncTimeLocked);

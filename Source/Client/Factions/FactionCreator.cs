@@ -210,11 +210,11 @@ public static class FactionCreator
         }
     }
 
-    private static Faction NewFactionWithIdeo(string name, Color color, FactionDef def, IdeologyData chooseIdeoInfo)
+    public static Faction NewFactionWithIdeo(string name, Color color, FactionDef def, IdeologyData chooseIdeoInfo, int? loadId = null)
     {
         var faction = new Faction
         {
-            loadID = Find.UniqueIDsManager.GetNextFactionID(),
+            loadID = loadId ?? Find.UniqueIDsManager.GetNextFactionID(),
             def = def,
             Name = name,
             color = color,

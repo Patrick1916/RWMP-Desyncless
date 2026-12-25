@@ -1,6 +1,7 @@
 ﻿using System;
 using System.IO;
 using System.Linq;
+using Multiplayer.Client.Colonies;
 using Multiplayer.Common;
 using Multiplayer.Common.Networking.Packet;
 using RimWorld;
@@ -15,10 +16,16 @@ public static class Autosaving
     {
         LongEventHandler.QueueLongEvent(() =>
         {
-            var snapshot = SaveLoad.CreateGameDataSnapshot(SaveLoad.SaveGameData(), false);
+            var snapshot = SaveLoad.CreateGameDataSnapshot(SaveLoad.SaveGameData(), ColonySync.Active);
 
             if (!SaveGameToFile_Overwrite(GetNextAutosaveFileName(), snapshot))
                 return;
+
+            if (ColonySync.Active)
+            {
+                ColonySync.UploadSnapshot(snapshot);
+                return;
+            }
 
             SendAutosavingRequest(JoinPointRequestReason.Save);
 
@@ -35,6 +42,13 @@ public static class Autosaving
     {
         if (TickPatch.Simulating)
             return;
+
+        if (ColonySync.Active)
+        {
+            if (reason == JoinPointRequestReason.Save)
+                ColonySync.UploadSnapshot();
+            return;
+        }
 
         Multiplayer.Client.Send(new ClientAutosavingPacket(reason));
     }
