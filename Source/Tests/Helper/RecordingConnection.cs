@@ -7,6 +7,8 @@ namespace Tests;
 public class RecordingConnection : ConnectionBase
 {
     public List<Packets> SentPackets { get; } = new();
+    public List<ServerCommandPacket> SentCommands { get; } = new();
+    public List<byte[]> RawPackets { get; } = new();
 
     public RecordingConnection(string username)
     {
@@ -21,6 +23,14 @@ public class RecordingConnection : ConnectionBase
             return;
 
         SentPackets.Add((Packets)(raw[0] & 0x3F));
+        RawPackets.Add(raw);
+
+        if ((Packets)(raw[0] & 0x3F) == Packets.Server_Command && (raw[0] & 0xC0) == 0)
+        {
+            var cmd = new ServerCommandPacket();
+            cmd.Bind(new PacketReader(new ByteReader(raw[1..])));
+            SentCommands.Add(cmd);
+        }
     }
 
     protected override void OnClose(ServerDisconnectPacket? goodbye) { }

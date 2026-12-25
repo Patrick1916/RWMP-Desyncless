@@ -36,6 +36,10 @@ public enum Packets : byte
     Client_FrameTime,
     Client_StandaloneWorldSnapshotUpload,
     Client_StandaloneMapSnapshotUpload,
+    Client_ColonySnapshot,
+    Client_ColonyState,
+    Client_ColonyTransfer,
+    Client_ColonyNotice,
 
     // Joining
     Server_ProtocolOk,

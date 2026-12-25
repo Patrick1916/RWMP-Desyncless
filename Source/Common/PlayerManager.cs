@@ -83,7 +83,8 @@ namespace Multiplayer.Common
                 if (player.currentMapId != -1)
                 {
                     byte[] playerCountData = ByteWriter.GetBytes(player.currentMapId, -1); // previousMap: player's map, newMap: -1 (disconnected)
-                    server.commands.Send(CommandType.PlayerCount, ScheduledCommand.NoFaction, ScheduledCommand.Global, playerCountData);
+                    server.commands.Send(CommandType.PlayerCount, ScheduledCommand.NoFaction, ScheduledCommand.Global, playerCountData,
+                        fauxSource: server.colonies.Enabled ? player : null);
                 }
                 // todo check player.IsPlaying?
                 // todo FactionId might throw when called for not fully initialized players
@@ -99,6 +100,9 @@ namespace Multiplayer.Common
                 server.SendToPlaying(ServerPlayerListPacket.Remove(player.id));
 
                 player.ResetTimeVotes();
+
+                if (server.colonies.Enabled)
+                    server.colonies.OnDisconnect(player);
             }
 
             conn.ChangeState(ConnectionStateEnum.Disconnected);
@@ -143,6 +147,12 @@ namespace Multiplayer.Common
                 server.worldData.hostFactionId :
                 server.worldData.spectatorFactionId;
 
+            if (server.colonies.Enabled)
+            {
+                player.FactionId = server.colonies.Get(player.Username)!.factionId;
+                server.colonies.OnJoin(player);
+            }
+
             server.SendNotification("MpPlayerConnected", player.Username);
             server.SendChat($"{player.Username} has joined.");
 
@@ -175,6 +185,9 @@ namespace Multiplayer.Common
 
         public void MakeHost(ServerPlayer host)
         {
+            if (server.colonies.Enabled)
+                server.colonies.GetOrCreate(host.Username);
+
             OnJoin(host);
 
             host.conn.ChangeState(ConnectionStateEnum.ServerPlaying);

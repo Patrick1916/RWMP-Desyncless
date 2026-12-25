@@ -20,6 +20,8 @@ namespace Multiplayer.Common
         public bool arbiter;
         public bool asyncTime;
         public bool multifaction;
+        public bool separateColonies; // Requires multifaction
+        public string colonyOwner = ""; // Standalone only: who gets the colony in the initial save. Empty means the first to join.
         public bool debugMode;
         public bool desyncTraces = true;
         public bool syncConfigs = true;
@@ -62,6 +64,8 @@ namespace Multiplayer.Common
             ScribeLike.Look(ref lan, "lan", true);
             ScribeLike.Look(ref asyncTime, "asyncTime");
             ScribeLike.Look(ref multifaction, "multifaction");
+            ScribeLike.Look(ref separateColonies, "separateColonies");
+            ScribeLike.Look(ref colonyOwner!, "colonyOwner", "");
             ScribeLike.Look(ref debugMode, "debugMode");
             ScribeLike.Look(ref desyncTraces, "desyncTraces", true);
             ScribeLike.Look(ref syncConfigs, "syncConfigs", true);
@@ -90,6 +94,8 @@ namespace Multiplayer.Common
             buf.Bind(ref settings.arbiter);
             buf.Bind(ref settings.asyncTime);
             buf.Bind(ref settings.multifaction);
+            buf.Bind(ref settings.separateColonies);
+            buf.Bind(ref settings.colonyOwner, maxLength: 256);
             buf.Bind(ref settings.debugMode);
             buf.Bind(ref settings.desyncTraces);
             buf.Bind(ref settings.syncConfigs);

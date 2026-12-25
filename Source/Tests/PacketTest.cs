@@ -55,6 +55,20 @@ public class PacketTest
             data = []
         };
 
+        yield return new ClientColonySnapshotPacket
+        {
+            tick = 100, executedCmds = 5, savedGame = [1, 2], sessionData = [3],
+            mapData = new() { [100_000_000] = [4, 5] }
+        };
+        yield return new ClientColonyStatePacket(new ColonyState
+        {
+            factionId = 100_000_012, factionName = "Friends", r = 1, g = 2, b = 3,
+            settlements = [new ColonyWorldObject(1, 42, 0, "Home")],
+            caravans = [new ColonyWorldObject(2, 43, 0, "Traders"), new ColonyWorldObject(3, 44, 1, "")]
+        });
+        yield return new ClientColonyTransferPacket { transferId = "5:7", targetFactionId = 12, data = [1, 2, 3] };
+        yield return new ClientColonyNoticePacket("Raid");
+
         yield return new ClientPingLocPacket(0, 0, 0, 0f, 0f, 0f);
 
         yield return new ClientPingLocPacket(1, 42, 3, 10.5f, -2.25f, 99.9f);

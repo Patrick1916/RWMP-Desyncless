@@ -82,6 +82,12 @@ else
 
 server.BootstrapMode = bootstrap;
 
+if (settings.separateColonies && !settings.multifaction)
+    ServerLog.Error("separateColonies has no effect without multifaction.");
+
+if (!bootstrap && server.colonies.Enabled)
+    persistence.LoadColonies(server);
+
 if (settings.direct) {
     var badEndpoint = settings.TryParseEndpoints(out var endpoints);
     if (badEndpoint != null)

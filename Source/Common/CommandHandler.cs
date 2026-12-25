@@ -31,10 +31,17 @@ namespace Multiplayer.Common
                     return;
 
                 if (cmdType is CommandType.MapTimeSpeed or CommandType.GlobalTimeSpeed &&
+                    !(server.colonies.Enabled && server.settings.asyncTime) &&
                     server.settings.timeControl == TimeControl.HostOnly &&
                     !sourcePlayer.IsHost &&
                     server.PlayingPlayers.Any(p => p.IsHost))
                     return;
+            }
+
+            if (server.colonies.Enabled)
+            {
+                server.colonies.Send(cmdType, factionId, mapId, data, sourcePlayer ?? fauxSource);
+                return;
             }
 
             var cmd = new ScheduledCommand(

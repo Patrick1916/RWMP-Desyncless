@@ -17,7 +17,10 @@ namespace Multiplayer.Common
 
         public int ticksBehind;
         public int ticksBehindReceivedAt;
-        public int ExtrapolatedTicksBehind => ticksBehind + (Server.gameTimer - ticksBehindReceivedAt);
+        public int ExtrapolatedTicksBehind => ticksBehind + (Timer - ticksBehindReceivedAt);
+
+        /// The time this player's client is supposed to keep up with
+        public int Timer => Server.colonies.Enabled && Server.colonies.Get(Username) is { } colony ? colony.clock : Server.gameTimer;
 
         public ulong steamId;
         public string steamPersonaName = "";

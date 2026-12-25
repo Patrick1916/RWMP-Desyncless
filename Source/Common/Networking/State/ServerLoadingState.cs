@@ -14,7 +14,7 @@ public class ServerLoadingState : AsyncConnectionState
     public void HandleClientKeepAlive(ClientKeepAlivePacket packet)
     {
         Player.ticksBehind = packet.ticksBehind;
-        Player.ticksBehindReceivedAt = Server.gameTimer;
+        Player.ticksBehindReceivedAt = Player.Timer;
         Player.simulating = packet.simulating;
         Player.keepAliveAt = Server.NetTimer;
 
@@ -40,6 +40,12 @@ public class ServerLoadingState : AsyncConnectionState
 
     public void SendWorldData()
     {
+        if (Server.colonies.Enabled)
+        {
+            SendColony(Server.colonies.Get(Player.Username)!);
+            return;
+        }
+
         connection.Send(Packets.Server_WorldDataStart);
 
         ByteWriter writer = new ByteWriter();
@@ -48,6 +54,7 @@ public class ServerLoadingState : AsyncConnectionState
         writer.WriteInt32(Server.gameTimer);
         writer.WriteInt32(Server.commands.SentCmds);
         writer.WriteBool(Server.freezeManager.Frozen);
+        writer.WriteBool(false); // Separate colonies
         writer.WritePrefixedBytes(Server.worldData.savedGame);
         writer.WritePrefixedBytes(Server.worldData.sessionData);
 
@@ -87,5 +94,44 @@ public class ServerLoadingState : AsyncConnectionState
         connection.SendFragmented(Packets.Server_WorldData, packetData);
 
         ServerLog.Log("World response sent: " + packetData.Length);
+    }
+
+    // Has to match the format above
+    private void SendColony(Colony colony)
+    {
+        connection.Send(Packets.Server_WorldDataStart);
+
+        var writer = new ByteWriter();
+
+        writer.WriteInt32(colony.factionId);
+        writer.WriteInt32(colony.clock);
+        writer.WriteInt32(colony.SentCmds);
+        writer.WriteBool(false); // Frozen
+        writer.WriteBool(true); // Separate colonies
+        writer.WriteInt32(colony.slot);
+        writer.WriteBool(colony.fresh);
+        writer.WritePrefixedBytes(colony.savedGame);
+        writer.WritePrefixedBytes(colony.sessionData);
+
+        // The client dispatches the commands of the global queue by their map id, which keeps them in order
+        writer.WriteInt32(1);
+        writer.WriteInt32(ScheduledCommand.Global);
+        writer.WriteInt32(colony.cmds.Count);
+        foreach (var cmd in colony.cmds)
+            writer.WritePrefixedBytes(cmd);
+
+        writer.WriteInt32(colony.mapData.Count);
+        foreach (var (mapId, mapData) in colony.mapData)
+        {
+            writer.WriteInt32(mapId);
+            writer.WritePrefixedBytes(mapData);
+        }
+
+        writer.WriteInt32(0); // Sync infos
+
+        var packetData = writer.ToArray();
+        connection.SendFragmented(Packets.Server_WorldData, packetData);
+
+        ServerLog.Log($"Colony of {colony.username} sent: {packetData.Length}");
     }
 }

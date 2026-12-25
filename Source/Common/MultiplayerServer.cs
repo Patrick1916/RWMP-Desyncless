@@ -39,6 +39,7 @@ namespace Multiplayer.Common
         public CommandHandler commands;
         public ChatCommandManager chatCmdManager;
         public PlayerManager playerManager;
+        public ColonyManager colonies;
         public List<INetManager> netManagers = [];
         public IEnumerable<ServerPlayer> JoinedPlayers => playerManager.JoinedPlayers;
         public IEnumerable<ServerPlayer> PlayingPlayers => playerManager.PlayingPlayers;
@@ -90,6 +91,7 @@ namespace Multiplayer.Common
             commands = new CommandHandler(this);
             chatCmdManager = new ChatCommandManager(this);
             playerManager = new PlayerManager(this);
+            colonies = new ColonyManager(this);
 
             ChatCommandRegistry.Register(chatCmdManager, this);
 
@@ -119,6 +121,12 @@ namespace Multiplayer.Common
                     queue.RunQueue(ServerLog.Error);
                     netManagers.ForEach(manager => manager.Tick());
                     TickNet();
+
+                    if (colonies.Enabled)
+                    {
+                        colonies.Tick(elapsed);
+                        realTime = 0;
+                    }
 
                     int ticked = 0;
                     while (realTime > 0 && ticked < 2)
@@ -191,6 +199,12 @@ namespace Multiplayer.Common
                 }
             }
 
+            if (colonies.Enabled)
+            {
+                colonies.SendTimeControl();
+                return;
+            }
+
             // Send to simulating players as well to update the simulation window for them and actually update further
             // during the same simulation.
             SendToPlaying(new ServerTimeControlPacket(gameTimer, sentCmdsSnapshot, serverTimePerTick), false);
@@ -232,6 +246,7 @@ namespace Multiplayer.Common
 
             ServerLog.Detail("Server shutting down...");
 
+            colonies.PersistAll();
             playerManager.OnServerStop();
             netManagers.ForEach(manager => manager.Stop());
 

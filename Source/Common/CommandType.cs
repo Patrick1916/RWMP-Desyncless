@@ -17,4 +17,8 @@ public enum CommandType : byte
     MapTimeSpeed,
     Designator,
     PlayerCount,
+
+    // Global scope, only with separate colonies
+    ColonyState,
+    ColonyTransfer,
 }

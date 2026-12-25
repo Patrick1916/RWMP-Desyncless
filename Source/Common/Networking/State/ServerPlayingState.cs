@@ -20,8 +20,39 @@ namespace Multiplayer.Common
         }
 
         [TypedPacketHandler]
-        public void HandleDesynced(ClientDesyncedPacket packet) =>
+        public void HandleDesynced(ClientDesyncedPacket packet)
+        {
+            if (Server.colonies.Enabled) return; // There is nothing to compare with
             Server.playerManager.OnDesync(Player, packet.tick, packet.diffAt);
+        }
+
+        [TypedPacketHandler]
+        public void HandleColonySnapshot(ClientColonySnapshotPacket packet)
+        {
+            if (Server.colonies.Enabled)
+                Server.colonies.HandleSnapshot(Player, packet);
+        }
+
+        [TypedPacketHandler]
+        public void HandleColonyState(ClientColonyStatePacket packet)
+        {
+            if (Server.colonies.Enabled)
+                Server.colonies.HandleState(Player, packet.state);
+        }
+
+        [TypedPacketHandler]
+        public void HandleColonyTransfer(ClientColonyTransferPacket packet)
+        {
+            if (Server.colonies.Enabled)
+                Server.colonies.HandleTransfer(Player, packet);
+        }
+
+        [TypedPacketHandler]
+        public void HandleColonyNotice(ClientColonyNoticePacket packet)
+        {
+            if (Server.colonies.Enabled)
+                Server.colonies.HandleNotice(Player, packet.text);
+        }
 
         [TypedPacketHandler]
         public void HandleTraces(ClientTracesPacket packet)
@@ -91,6 +122,10 @@ namespace Multiplayer.Common
             if (!Server.IsStandaloneServer && (Server.ArbiterPlaying ? !Player.IsArbiter : !Player.IsHost))
                 return;
 
+            // Later on, the world is only ever changed through colony snapshots
+            if (Server.colonies.Enabled && Server.worldData.savedGame != null)
+                return;
+
             ServerLog.Detail($"Got world upload {data.Left}");
 
             Server.worldData.mapData = new Dictionary<int, byte[]>();
@@ -107,12 +142,15 @@ namespace Multiplayer.Common
 
             if (Server.worldData.CreatingJoinPoint)
                 Server.worldData.EndJoinPointCreation();
+
+            if (Server.colonies.Enabled)
+                Server.colonies.SetBaseSnapshot(Player);
         }
 
         [TypedPacketHandler]
         public void HandleStandaloneWorldSnapshot(ClientStandaloneWorldSnapshotPacket packet)
         {
-            if (!Server.IsStandaloneServer)
+            if (!Server.IsStandaloneServer || Server.colonies.Enabled)
                 return;
 
             if (!Player.IsPlaying)
@@ -136,7 +174,7 @@ namespace Multiplayer.Common
         [TypedPacketHandler]
         public void HandleStandaloneMapSnapshot(ClientStandaloneMapSnapshotPacket packet)
         {
-            if (!Server.IsStandaloneServer)
+            if (!Server.IsStandaloneServer || Server.colonies.Enabled)
                 return;
 
             if (!Player.IsPlaying)
@@ -160,6 +198,7 @@ namespace Multiplayer.Common
         [TypedPacketHandler]
         public void HandleCursor(ClientCursorPacket clientPacket)
         {
+            if (Server.colonies.Enabled) return; // The others can't see this player's maps
             if (Player.lastCursorTick == Server.NetTimer) return; // policy
             Player.lastCursorTick = Server.NetTimer;
 
@@ -168,18 +207,27 @@ namespace Multiplayer.Common
         }
 
         [TypedPacketHandler]
-        public void HandleSelected(ClientSelectedPacket packet) =>
+        public void HandleSelected(ClientSelectedPacket packet)
+        {
+            if (Server.colonies.Enabled) return;
             Server.SendToPlaying(new ServerSelectedPacket(Player.id, packet), excluding: Player);
+        }
 
         [TypedPacketHandler]
-        public void HandlePing(ClientPingLocPacket packet) =>
-            Server.SendToPlaying(new ServerPingLocPacket(Player.id, packet));
+        public void HandlePing(ClientPingLocPacket packet)
+        {
+            var pingPacket = new ServerPingLocPacket(Player.id, packet);
+            if (Server.colonies.Enabled)
+                Player.SendPacket(pingPacket);
+            else
+                Server.SendToPlaying(pingPacket);
+        }
 
         [TypedPacketHandler]
         public void HandleClientKeepAlive(ClientKeepAlivePacket packet)
         {
             Player.ticksBehind = packet.ticksBehind;
-            Player.ticksBehindReceivedAt = Server.gameTimer;
+            Player.ticksBehindReceivedAt = Player.Timer;
             Player.simulating = packet.simulating;
             Player.keepAliveAt = Server.NetTimer;
 
@@ -194,6 +242,8 @@ namespace Multiplayer.Common
         [TypedPacketHandler]
         public void HandleDesyncCheck(ClientSyncInfoPacket packet)
         {
+            if (Server.colonies.Enabled) return;
+
             var arbiter = Server.ArbiterPlaying;
             if (arbiter ? !Player.IsArbiter : !Player.IsHost) return; // policy
 
@@ -234,7 +284,7 @@ namespace Multiplayer.Common
         [TypedPacketHandler]
         public void HandleDebug(ClientDebugPacket _)
         {
-            if (!Server.commands.CanUseDevMode(Player))
+            if (!Server.commands.CanUseDevMode(Player) || Server.colonies.Enabled)
                 return;
 
             Server.worldData.mapCmds.Clear();
@@ -254,6 +304,9 @@ namespace Multiplayer.Common
             var player = Server.GetPlayer(playerId);
             if (player == null) return;
             if (player.FactionId == factionId) return;
+
+            if (Server.colonies.Enabled && (player != Player || !Server.colonies.TrySetFaction(player, factionId)))
+                return;
 
             player.FactionId = factionId;
             Server.SendToPlaying(new ServerSetFactionPacket(playerId, factionId));

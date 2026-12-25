@@ -50,6 +50,10 @@ public class ServerBootstrapState(ConnectionBase connection) : MpConnectionState
         if (!IsConfigurator())
             return;
 
+        // Whoever creates the save also plays the colony in it
+        if (packet.settings.colonyOwner.Length == 0)
+            packet.settings.colonyOwner = connection.username ?? "";
+
         var tempPath = SettingsPath + ".tmp";
 
         TomlSettings.Save(packet.settings, tempPath);

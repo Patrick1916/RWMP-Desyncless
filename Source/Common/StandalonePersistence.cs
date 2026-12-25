@@ -18,6 +18,7 @@ public class StandalonePersistence
     private string WorldPath => Path.Combine(SavedDir, "world.dat");
     private string WorldCmdsPath => Path.Combine(SavedDir, "world_cmds.dat");
     private string SessionPath => Path.Combine(SavedDir, "session.dat");
+    private string ColoniesDir => Path.Combine(SavedDir, "colonies");
     private string InfoPath => Path.Combine(SavedDir, "info.xml");
     private string StatePath => Path.Combine(SavedDir, "state.bin");
 
@@ -194,6 +195,29 @@ public class StandalonePersistence
         }
 
         WritePersistedTick(tick);
+    }
+
+    public void WriteColony(Colony colony)
+    {
+        EnsureDirectories();
+        Directory.CreateDirectory(ColoniesDir);
+        // Usernames only consist of letters, digits and underscores
+        AtomicWrite(Path.Combine(ColoniesDir, $"{colony.slot}_{colony.username}.dat"), Compress(colony.Serialize()));
+    }
+
+    public void LoadColonies(MultiplayerServer server)
+    {
+        if (!Directory.Exists(ColoniesDir)) return;
+
+        foreach (var path in Directory.GetFiles(ColoniesDir, "*.dat"))
+        {
+            using var stream = new GZipStream(File.OpenRead(path), CompressionMode.Decompress);
+            using var data = new MemoryStream();
+            stream.CopyTo(data);
+            server.colonies.Add(Colony.Deserialize(data.ToArray()));
+        }
+
+        ServerLog.Log($"Loaded {server.colonies.All.Count} colonies");
     }
 
     /// <summary>

@@ -26,7 +26,16 @@ public class ServerJoiningState : AsyncConnectionState
         if (!HandleClientJoinData(await TypedPacket<ClientJoinDataPacket>()))
             return;
 
-        if (Server.settings.pauseOnJoin)
+        // Nobody else has to wait when everyone has their own colony
+        if (Server.colonies.Enabled)
+        {
+            if (Server.colonies.GetOrCreate(Player.Username) == null)
+            {
+                Player.Disconnect("The server has no room for another colony.");
+                return;
+            }
+        }
+        else if (Server.settings.pauseOnJoin)
             Server.commands.PauseAll();
 
         if (!Server.IsStandaloneServer && Server.settings.autoJoinPoint.HasFlag(AutoJoinPointFlags.Join))

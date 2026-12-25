@@ -38,6 +38,10 @@ public class WorldData
 
     public bool TryStartJoinPointCreation(bool force = false, ServerPlayer? sourcePlayer = null)
     {
+        // Every player uploads snapshots of their own colony instead
+        if (Server.colonies.Enabled)
+            return false;
+
         int currentTick = CurrentJoinPointTick;
 
         if (!force && lastJoinPointAtTick >= 0 && currentTick - lastJoinPointAtTick < 30)

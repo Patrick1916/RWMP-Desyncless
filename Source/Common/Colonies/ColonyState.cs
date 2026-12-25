@@ -1,0 +1,59 @@
+using System.Collections.Generic;
+using Multiplayer.Common.Networking.Packet;
+
+namespace Multiplayer.Common;
+
+/// <summary>
+/// The parts of a colony other players see on their own world map.
+/// </summary>
+public record struct ColonyState : IPacketBufferable
+{
+    public int factionId;
+    public string factionName;
+    public byte r, g, b;
+    public List<ColonyWorldObject> settlements;
+    public List<ColonyWorldObject> caravans;
+
+    private const int MaxWorldObjects = 1000;
+
+    public void Bind(PacketBuffer buf)
+    {
+        buf.Bind(ref factionId);
+        buf.Bind(ref factionName, maxLength: 256);
+        buf.Bind(ref r);
+        buf.Bind(ref g);
+        buf.Bind(ref b);
+        buf.Bind(ref settlements, BinderOf.Identity<ColonyWorldObject>(), MaxWorldObjects);
+        buf.Bind(ref caravans, BinderOf.Identity<ColonyWorldObject>(), MaxWorldObjects);
+    }
+
+    public byte[] Serialize()
+    {
+        var writer = new ByteWriter();
+        Bind(new PacketWriter(writer));
+        return writer.ToArray();
+    }
+
+    public static ColonyState Deserialize(byte[] data)
+    {
+        var state = new ColonyState();
+        state.Bind(new PacketReader(new ByteReader(data)));
+        return state;
+    }
+}
+
+public record struct ColonyWorldObject(int id, int tile, int layer, string name) : IPacketBufferable
+{
+    public int id = id;
+    public int tile = tile;
+    public int layer = layer;
+    public string name = name;
+
+    public void Bind(PacketBuffer buf)
+    {
+        buf.Bind(ref id);
+        buf.Bind(ref tile);
+        buf.Bind(ref layer);
+        buf.Bind(ref name, maxLength: 256);
+    }
+}

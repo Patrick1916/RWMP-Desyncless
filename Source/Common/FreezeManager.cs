@@ -29,6 +29,9 @@ namespace Multiplayer.Common
 
         public void Tick()
         {
+            // Players only stop their own time
+            if (Server.colonies.Enabled) return;
+
             var hostPlayer = Server.PlayingPlayers.FirstOrDefault(p => p.IsHost);
 
             if (hostPlayer != null)
