@@ -4,12 +4,8 @@ env:
   SLN_PATH: Source/
 
 on:
+  # Publishes a GitHub release, so it only runs when started by hand.
   workflow_dispatch:
-  push:
-    branches:
-      - dev
-    paths-ignore:
-      - 'README.md'
 
 jobs:
   build:
