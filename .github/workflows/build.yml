@@ -1,0 +1,38 @@
+name: Build
+
+# Builds, tests and attaches the mod as a download. Never publishes a release.
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        submodules: recursive
+
+    - uses: actions/setup-dotnet@v4
+      with:
+        global-json-file: global.json
+
+    - run: dotnet build Source/ -c Release
+
+    - run: dotnet test Source/Tests/ -c Release --no-build
+
+    - name: Package mod
+      run: |
+        sed -i 's#<name>Multiplayer</name>#<name>Multiplayer [Desyncless]</name>#' About/About.xml
+        mkdir -p package/RWMP-Desyncless
+        cp -r About 1.7 Colonies Defs Languages Textures LoadFolders.xml LICENSE package/RWMP-Desyncless/
+        rm -rf package/RWMP-Desyncless/Languages/.git
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: RWMP-Desyncless-1.7
+        path: package/
+        if-no-files-found: error
