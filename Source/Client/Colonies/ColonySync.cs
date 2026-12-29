@@ -72,6 +72,9 @@ public static class ColonySync
             }, caravan);
 
         Find.LetterStack.letters.Clear();
+        Multiplayer.WorldComp.hostileTo.Clear();
+        Multiplayer.WorldComp.hostileFrom.Clear();
+        Multiplayer.WorldComp.awayPawns.Clear();
         Find.World.renderer.wantedMode = WorldRenderMode.Planet;
     }
 
