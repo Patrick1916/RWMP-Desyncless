@@ -87,6 +87,19 @@ static class ForeignColonyGizmos
         };
 
         yield return ColonyRelations.Gizmo(target.Faction);
+
+        if (Multiplayer.WorldComp.awayPawns.Count == 0) yield break;
+
+        var recall = new Command_Action
+        {
+            defaultLabel = "MpColonyRecall".Translate(),
+            defaultDesc = "MpColonyRecallDesc".Translate(),
+            icon = ContentFinder<Texture2D>.Get("UI/Commands/FormCaravan", false) ?? BaseContent.BadTex,
+            action = () => ColonyVisits.Recall(target.Faction)
+        };
+        if (!ColonySync.IsOnline(target.Faction))
+            recall.Disable("MpColonyOffline".Translate(target.Faction.Name));
+        yield return recall;
     }
 }
 

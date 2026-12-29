@@ -109,6 +109,7 @@ public static class ColonyView
         loading = false;
 
         Map map = null;
+        var pendingActions = LongEventHandler.toExecuteWhenFinished.Count;
         try
         {
             using (new ApplyScope())
@@ -117,6 +118,11 @@ public static class ColonyView
         catch (Exception e)
         {
             Log.Error($"Multiplayer: couldn't load the map of {settlement.Label}: {e}");
+            // The map would still be drawn after it's gone
+            var actions = LongEventHandler.toExecuteWhenFinished;
+            if (actions.Count > pendingActions)
+                actions.RemoveRange(pendingActions, actions.Count - pendingActions);
+
             Discard(map ?? Current.Game.maps.LastOrDefault(m => ColonyManager.SlotOf(m.uniqueID) == ColonyManager.SlotOf(settlement.Faction.loadID)));
             Messages.Message("MpColonyViewUnavailable".Translate(), MessageTypeDefOf.RejectInput, false);
             Close();
@@ -134,7 +140,11 @@ public static class ColonyView
         if (!isLive)
             Messages.Message("MpColonyViewSaved".Translate(settlement.Faction.Name), MessageTypeDefOf.CautionInput, false);
 
-        Show(camera);
+        // Not before the map has been drawn for the first time
+        LongEventHandler.ExecuteWhenFinished(() =>
+        {
+            if (Map == map) Show(camera);
+        });
     }
 
     private static void Show(IntVec3? camera)
@@ -179,26 +189,38 @@ public static class ColonyView
                 Current.Game.maps.Add(map);
             });
 
+            // Before anything calculates their stats
+            foreach (var pawn in map.loadedFullThings.OfType<Pawn>())
+                Step("ideoligion", () => FixIdeo(pawn));
+
             map.info.parent = settlement;
             map.PushFaction(settlement.Faction, force: true);
 
             try
             {
-                map.FinalizeLoading();
+                // Everything is in place long before it's done. As nothing gets simulated here, the rest isn't essential.
+                try
+                {
+                    map.FinalizeLoading();
+                }
+                catch (Exception e) when (map.regionAndRoomUpdater.Enabled && map.listerThings.AllThings.Count > 0)
+                {
+                    Log.Error($"Multiplayer: couldn't fully initialize the view of {settlement.Label}, showing it anyway: {e}");
+                }
 
                 foreach (var faction in Find.FactionManager.AllFactions.Where(f => f.IsPlayer).ToList())
                     if (!map.MpComp().factionData.ContainsKey(faction.loadID) ||
                         !map.MpComp().customFactionData.ContainsKey(faction.loadID))
-                        MapSetup.InitNewFactionData(map, faction);
+                        Step($"faction {faction.loadID}", () => MapSetup.InitNewFactionData(map, faction));
 
                 // They'd hang in the air forever
                 foreach (var thing in map.listerThings.AllThings.Where(ColonyViewHost.IsInFlight).ToList())
-                    thing.DeSpawn();
+                    Step($"{thing}", () => thing.DeSpawn());
 
                 foreach (var pawn in map.mapPawns.AllPawnsSpawned.ToList())
-                    FixIdeo(pawn);
+                    Step($"{pawn}", () => FixIdeo(pawn));
 
-                map.AsyncTime().UpdateManagers();
+                Step("managers", () => map.AsyncTime().UpdateManagers());
             }
             finally
             {
@@ -211,6 +233,19 @@ public static class ColonyView
         }
 
         return map;
+    }
+
+    /// A part of loading the view which it can do without
+    private static void Step(string what, Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception e)
+        {
+            Log.Error($"Multiplayer: couldn't prepare the view of another colony ({what}): {e}");
+        }
     }
 
     /// Pawns don't do anything here on their own, and the pawns they're related to may not exist
@@ -707,4 +742,11 @@ static class ExpectMissingReferences
 {
     static bool Prefix() =>
         Scribe.mode != LoadSaveMode.ResolvingCrossRefs || !ColonyView.Applying && !ColonyVisits.LoadingForeign;
+}
+
+/// Nobody needs to know what a map is worth that's only looked at
+[HarmonyPatch(typeof(WealthWatcher), nameof(WealthWatcher.ForceRecount))]
+static class NoWealthOfViewedMap
+{
+    static bool Prefix() => !ColonyView.Applying;
 }

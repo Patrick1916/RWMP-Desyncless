@@ -46,4 +46,7 @@
   <MpColonyDied>{0} ist auf der Karte des anderen Spielers gestorben.</MpColonyDied>
   <MpColonyJoinedOther>{0} hat sich {1} angeschlossen.</MpColonyJoinedOther>
   <MpColonyTileTaken>{0} hat hier schon eine Karte. Betritt sie, statt eine eigene zu eröffnen.</MpColonyTileTaken>
+  <MpColonyRecall>Leute zurückrufen</MpColonyRecall>
+  <MpColonyRecallDesc>Alle deine Leute auf den Karten dieses Spielers verlassen sie. Wer beim Shuttle steht, fliegt damit ab, die anderen gehen zum Kartenrand. Danach sind sie wieder als Karawane auf der Weltkarte.</MpColonyRecallDesc>
+  <MpColonyRecalled>Deine Leute wurden zurückgerufen.</MpColonyRecalled>
 </LanguageData>

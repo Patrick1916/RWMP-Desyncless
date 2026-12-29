@@ -43,7 +43,10 @@ public enum ColonyTransferKind : byte
     Return,
 
     /// A visitor won't come back
-    Lost
+    Lost,
+
+    /// The sender wants their visitors to come back
+    Recall
 }
 
 /// Hands things over to another colony. They have already been removed from the sender's.

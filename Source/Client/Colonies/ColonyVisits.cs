@@ -411,6 +411,52 @@ public static class ColonyVisits
 
     #endregion
 
+    #region Calling them back
+
+    /// Works without seeing the map they're on
+    [SyncMethod]
+    public static void Recall(Faction owner)
+    {
+        if (!ColonySync.IsForeign(owner) || Away.Count == 0) return;
+
+        Multiplayer.Client.SendFragmented(new ClientColonyTransferPacket
+        {
+            transferId = $"{ColonyTransferKind.Recall}:{Find.TickManager.TicksGame}:{owner.loadID}",
+            kind = ColonyTransferKind.Recall,
+            targetFactionId = owner.loadID,
+            data = []
+        }.Serialize());
+
+        if (TickPatch.currentExecutingCmdIssuedBySelf)
+            Messages.Message("MpColonyRecalled".Translate(), MessageTypeDefOf.TaskCompletion, false);
+    }
+
+    /// Executed as a command by the owner of the map
+    public static void ReceiveRecall(int visitorsFactionId)
+    {
+        if (Find.FactionManager.GetById(visitorsFactionId) is not { } visitors || !ColonySync.IsForeign(visitors)) return;
+
+        foreach (var map in Find.Maps.ToList())
+        {
+            map.AsyncTime().PreContext();
+            map.PushFaction(visitors, force: true);
+            try
+            {
+                foreach (var shuttle in map.listerThings.AllThings.OfType<Building_PassengerShuttle>().Where(s => s.Faction == visitors).ToList())
+                    TakeOff(shuttle);
+                foreach (var pawn in map.mapPawns.SpawnedPawnsInFaction(visitors).ToList())
+                    Leave(pawn);
+            }
+            finally
+            {
+                map.PopFaction();
+                map.AsyncTime().PostContext();
+            }
+        }
+    }
+
+    #endregion
+
     #region Back at home
 
     /// Executed as a command

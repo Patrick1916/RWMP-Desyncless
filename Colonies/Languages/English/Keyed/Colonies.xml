@@ -46,4 +46,7 @@
   <MpColonyDied>{0} died on the other player's map.</MpColonyDied>
   <MpColonyJoinedOther>{0} has joined {1}.</MpColonyJoinedOther>
   <MpColonyTileTaken>{0} already has a map here. Enter it instead of opening your own.</MpColonyTileTaken>
+  <MpColonyRecall>Call people back</MpColonyRecall>
+  <MpColonyRecallDesc>All your people on this player's maps leave. Those near the shuttle take off with it, the others walk to the edge of the map. Afterwards, they are a caravan on the world map again.</MpColonyRecallDesc>
+  <MpColonyRecalled>Your people were called back.</MpColonyRecalled>
 </LanguageData>

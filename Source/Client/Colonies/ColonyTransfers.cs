@@ -104,6 +104,9 @@ public static class ColonyTransfers
             case ColonyTransferKind.Lost:
                 ColonyVisits.ReceiveLost(new ByteReader(data));
                 break;
+            case ColonyTransferKind.Recall:
+                ColonyVisits.ReceiveRecall(senderFactionId);
+                break;
         }
     }
 
