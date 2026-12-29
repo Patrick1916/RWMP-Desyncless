@@ -11,6 +11,9 @@ namespace Multiplayer.Common
         {
             if (peer.ConnectionState == ConnectionState.Connected)
                 peer.Send(raw, reliable ? DeliveryMethod.ReliableOrdered : DeliveryMethod.Unreliable);
+            else if (peer.ConnectionState is ConnectionState.Disconnected or ConnectionState.ShutdownRequested)
+                // LiteNetLib notices this on its own thread, before we handle the event for it
+                ServerLog.Detail($"Not sending to {peer}, which has just disconnected");
             else
                 ServerLog.Error($"SendRaw() called with invalid connection state ({peer}): {peer.ConnectionState}");
         }
