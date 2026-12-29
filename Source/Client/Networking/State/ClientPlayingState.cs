@@ -17,6 +17,12 @@ namespace Multiplayer.Client
     public class ClientPlayingState(ConnectionBase connection) : ClientBaseState(connection)
     {
         [TypedPacketHandler]
+        public void HandleColonyWatch(ServerColonyWatchPacket packet) => ColonyViewHost.HandlePacket(packet);
+
+        [TypedPacketHandler]
+        public void HandleColonyView(ServerColonyViewPacket packet) => ColonyView.HandlePacket(packet);
+
+        [TypedPacketHandler]
         public void HandleCommand(ServerCommandPacket packet)
         {
             Session.ScheduleCommand(packet.ToCommand());

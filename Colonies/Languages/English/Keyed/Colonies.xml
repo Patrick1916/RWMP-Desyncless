@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <LanguageData>
   <MpSeparateColonies>Separate colonies</MpSeparateColonies>
-  <MpSeparateColoniesDesc>Every player simulates only their own colony and just gets told about the others. Colonies can't desync from each other this way.\n\nPlayers see each other's settlements and caravans on the world map and can give each other goods, but can't visit each other's maps.\n\nRequires multifaction. Can't be changed after the game was hosted with it.</MpSeparateColoniesDesc>
+  <MpSeparateColoniesDesc>Every player simulates only their own colony and just gets told about the others. Colonies can't desync from each other this way.\n\nPlayers see each other's settlements, camps and caravans on the world map. They can watch each other's maps live, send goods, and visit or attack each other.\n\nRequires multifaction. Can't be changed after the game was hosted with it.</MpSeparateColoniesDesc>
   <MpColonyNotice>{0}: {1}</MpColonyNotice>
   <MpColonyGiveGoods>Give goods</MpColonyGiveGoods>
   <MpColonyGiveGoodsDesc>Hand over everything this caravan carries, except food, to the other player. They will receive it in drop pods, even if they aren't online right now.</MpColonyGiveGoodsDesc>
@@ -11,4 +11,39 @@
   <MpColonyGoodsReceivedLabel>Goods from {0}</MpColonyGoodsReceivedLabel>
   <MpColonyGoodsReceived>{0} has sent you:\n\n{1}</MpColonyGoodsReceived>
   <MpColonyCaravanOf>{0} ({1})</MpColonyCaravanOf>
+  <MpColonyViewRequested>Loading the map of {0}...</MpColonyViewRequested>
+  <MpColonyViewLoading>Loading map</MpColonyViewLoading>
+  <MpColonyViewOwnerLeft>The other player is offline. You see the last state of their map.</MpColonyViewOwnerLeft>
+  <MpColonyViewUnavailable>This map can't be shown right now.</MpColonyViewUnavailable>
+  <MpColonyViewSaved>{0} is offline. You see the last saved state.</MpColonyViewSaved>
+  <MpColonyWatch>View map</MpColonyWatch>
+  <MpColonyWatchDesc>Shows the other player's map live. If they are offline, you see the last saved state.</MpColonyWatchDesc>
+  <MpColonyRelation>Change relation</MpColonyRelation>
+  <MpColonyRelationDesc>Decides whether you are hostile to {0}. As soon as one of you is, you can attack each other and can't open each other's doors.</MpColonyRelationDesc>
+  <MpColonyStillHostile>{0} is still hostile to you.</MpColonyStillHostile>
+  <MpColonyNowHostile>{0} is now hostile to you!</MpColonyNowHostile>
+  <MpColonyNoLongerHostile>{0} is no longer hostile to you.</MpColonyNoLongerHostile>
+  <MpColonyOffline>{0} isn't online right now.</MpColonyOffline>
+  <MpColonyVisitNobody>Nobody in this caravan can take orders.</MpColonyVisitNobody>
+  <MpColonyVisitCommand>Enter</MpColonyVisitCommand>
+  <MpColonyAttackCommand>Attack</MpColonyAttackCommand>
+  <MpColonyVisitCommandDesc>Sends this caravan to the map of {0}. You keep controlling your people there.</MpColonyVisitCommandDesc>
+  <MpColonyLandVisit>Land at {0}</MpColonyLandVisit>
+  <MpColonyLandAttack>Attack {0}</MpColonyLandAttack>
+  <MpColonyVisitLeft>On the way to {0}.</MpColonyVisitLeft>
+  <MpColonyVisitTooMuch>{0} carries too many different things to enter the other player's map.</MpColonyVisitTooMuch>
+  <MpColonyVisitLabel>Visit from {0}</MpColonyVisitLabel>
+  <MpColonyVisit>Visitors from {0} have arrived:\n\n{1}</MpColonyVisit>
+  <MpColonyAttackLabel>Attack by {0}</MpColonyAttackLabel>
+  <MpColonyAttack>{0} is attacking you:\n\n{1}</MpColonyAttack>
+  <MpColonyLeave>Leave map</MpColonyLeave>
+  <MpColonyLeaveDesc>Go to the edge of the map and return to the world map as a caravan.</MpColonyLeaveDesc>
+  <MpColonyTakeOff>Take off</MpColonyTakeOff>
+  <MpColonyTakeOffDesc>Takes everybody of yours within 15 cells and the cargo. The shuttle then is a caravan on the world map and can fly home from there.</MpColonyTakeOffDesc>
+  <MpColonyReturnedLabel>Back from a visit</MpColonyReturnedLabel>
+  <MpColonyReturned>Your people have left the other player's map and are a caravan again.</MpColonyReturned>
+  <MpColonyLostLabel>{0} lost</MpColonyLostLabel>
+  <MpColonyDied>{0} died on the other player's map.</MpColonyDied>
+  <MpColonyJoinedOther>{0} has joined {1}.</MpColonyJoinedOther>
+  <MpColonyTileTaken>{0} already has a map here. Enter it instead of opening your own.</MpColonyTileTaken>
 </LanguageData>

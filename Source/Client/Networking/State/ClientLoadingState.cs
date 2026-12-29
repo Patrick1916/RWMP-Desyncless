@@ -82,8 +82,10 @@ public class ClientLoadingState(ConnectionBase connection) : ClientBaseState(con
 
         var separateColonies = Multiplayer.session.separateColonies = data.ReadBool();
         var freshColony = false;
+        var debugMode = false;
         if (separateColonies)
         {
+            debugMode = data.ReadBool();
             Multiplayer.session.colonySlot = data.ReadInt32();
             freshColony = data.ReadBool();
         }
@@ -155,6 +157,10 @@ public class ClientLoadingState(ConnectionBase connection) : ClientBaseState(con
         Stopwatch watch = Stopwatch.StartNew();
         Loader.ReloadGame(mapsToLoad, true, () =>
         {
+            // The save could have been made with another setting than the server has now
+            if (separateColonies)
+                Multiplayer.GameComp.debugMode = debugMode;
+
             if (freshColony)
                 ColonySync.PrepareFreshWorld();
 

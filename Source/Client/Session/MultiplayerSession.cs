@@ -155,6 +155,8 @@ namespace Multiplayer.Client
         {
             locationPings.UpdatePing();
             ColonySync.Update();
+            ColonyViewHost.Update();
+            ColonyView.Update();
         }
     }
 }

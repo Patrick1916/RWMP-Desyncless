@@ -11,6 +11,8 @@ public class SeparateColoniesTest
     private const int HostFaction = 10;
     private const int SpectatorFaction = 11;
     private const int FriendFaction = 100_000_012;
+    private const int FriendMap = 100_000_003;
+    private const int FriendSettlement = 100_000_005;
 
     private MultiplayerServer server = null!;
     private int nextPlayerId;
@@ -81,8 +83,10 @@ public class SeparateColoniesTest
     {
         factionId = factionId,
         factionName = name,
-        settlements = [new ColonyWorldObject(5, 42, 0, "Home")],
-        caravans = []
+        settlements = [new ColonyWorldObject(FriendSettlement, 42, 0, "Home")],
+        caravans = [],
+        hostileTo = [],
+        camps = []
     };
 
     private static ClientColonySnapshotPacket Snapshot(int tick, int executedCmds) => new()
@@ -107,10 +111,10 @@ public class SeparateColoniesTest
         friend.conn.SentCommands.Clear();
         host.conn.SentCommands.Clear();
 
-        server.commands.Send(type, FriendFaction, 3, [0, 0, 0, 0], friend.player);
+        server.commands.Send(type, FriendFaction, FriendMap, [0, 0, 0, 0], friend.player);
 
         Assert.That(friend.conn.SentCommands.Select(c => (c.type, c.mapId, c.playerId)),
-            Is.EqualTo(new[] { (type, 3, friend.player.id) }));
+            Is.EqualTo(new[] { (type, FriendMap, friend.player.id) }));
         Assert.That(host.conn.SentCommands, Is.Empty);
         Assert.That(host.colony.SentCmds, Is.EqualTo(hostCmds));
     }
@@ -162,7 +166,7 @@ public class SeparateColoniesTest
         Assert.That(friend.colony.clock, Is.EqualTo(510));
 
         server.commands.Send(CommandType.Sync, HostFaction, 0, [0, 0, 0, 0], host.player);
-        server.commands.Send(CommandType.Sync, FriendFaction, 0, [0, 0, 0, 0], friend.player);
+        server.commands.Send(CommandType.Sync, FriendFaction, FriendMap, [0, 0, 0, 0], friend.player);
         Assert.That(host.conn.SentCommands.Last().ticks, Is.EqualTo(500));
         Assert.That(friend.conn.SentCommands.Last().ticks, Is.EqualTo(510));
     }
@@ -271,7 +275,7 @@ public class SeparateColoniesTest
         var before = friend.colony.SentCmds;
 
         var transfer = new ClientColonyTransferPacket
-            { transferId = "1", targetFactionId = FriendFaction, data = [1, 2, 3] };
+            { transferId = "1", kind = ColonyTransferKind.Visit, targetFactionId = FriendFaction, data = [1, 2, 3] };
         server.colonies.HandleTransfer(host.player, transfer);
         server.colonies.HandleTransfer(host.player, transfer);
 
@@ -280,7 +284,9 @@ public class SeparateColoniesTest
         Assert.That(cmd.type, Is.EqualTo(CommandType.ColonyTransfer));
         Assert.That(cmd.factionId, Is.EqualTo(FriendFaction));
         var reader = new ByteReader(cmd.data);
+        Assert.That(reader.ReadByte(), Is.EqualTo((byte)ColonyTransferKind.Visit));
         Assert.That(reader.ReadString(), Is.EqualTo("host"));
+        Assert.That(reader.ReadInt32(), Is.EqualTo(HostFaction));
         Assert.That(reader.ReadPrefixedBytes(), Is.EqualTo(new byte[] { 1, 2, 3 }));
     }
 
@@ -330,6 +336,7 @@ public class SeparateColoniesTest
         var sentCmds = reader.ReadInt32();
         Assert.That(reader.ReadBool(), Is.False); // Frozen
         Assert.That(reader.ReadBool(), Is.True); // Separate colonies
+        Assert.That(reader.ReadBool(), Is.False); // Debug mode
         Assert.That(reader.ReadInt32(), Is.EqualTo(1)); // Slot
         Assert.That(reader.ReadBool(), Is.True); // Fresh
         Assert.That(reader.ReadPrefixedBytes(), Is.EqualTo(new byte[] { 1 }));
@@ -466,5 +473,172 @@ public class SeparateColoniesTest
     {
         server.settings.multifaction = false;
         Assert.That(server.colonies.Enabled, Is.False);
+    }
+
+    [Test]
+    public void OrdersOnAnotherMapReachOnlyItsOwner()
+    {
+        var host = JoinHost();
+        var friend = JoinFriend();
+        friend.conn.SentCommands.Clear();
+        host.conn.SentCommands.Clear();
+
+        server.commands.Send(CommandType.Sync, HostFaction, FriendMap, [0, 0, 0, 0], host.player);
+
+        Assert.That(host.conn.SentCommands, Is.Empty);
+        Assert.That(friend.conn.SentCommands.Select(c => (c.factionId, c.mapId, c.playerId)),
+            Is.EqualTo(new[] { (HostFaction, FriendMap, host.player.id) }));
+
+        // Its tempo isn't up to the visitor
+        server.commands.Send(CommandType.MapTimeSpeed, HostFaction, FriendMap, [0], host.player);
+        Assert.That(friend.conn.SentCommands, Has.Count.EqualTo(1));
+        Assert.That(host.conn.SentCommands, Is.Empty);
+    }
+
+    [Test]
+    public void OrdersOnMapsOfOfflinePlayersAreDropped()
+    {
+        var host = JoinHost();
+        var friend = JoinFriend();
+        server.playerManager.SetDisconnected(friend.conn, MpDisconnectReason.ClientLeft);
+        var before = friend.colony.SentCmds;
+
+        server.commands.Send(CommandType.Sync, HostFaction, FriendMap, [0, 0, 0, 0], host.player);
+
+        Assert.That(friend.colony.SentCmds, Is.EqualTo(before));
+    }
+
+    private static List<T> Sent<T>(RecordingConnection conn, Packets id) where T : struct, IPacket =>
+        conn.RawPackets.Where(p => (Packets)(p[0] & 0x3F) == id).Select(p =>
+        {
+            var packet = new T();
+            packet.Bind(new PacketReader(new ByteReader(p[1..])));
+            return packet;
+        }).ToList();
+
+    private static List<ServerColonyViewPacket> Views(RecordingConnection conn) =>
+        Sent<ServerColonyViewPacket>(conn, Packets.Server_ColonyView);
+
+    private static List<ServerColonyWatchPacket> Watches(RecordingConnection conn) =>
+        Sent<ServerColonyWatchPacket>(conn, Packets.Server_ColonyWatch);
+
+    [Test]
+    public void ViewsReachTheirWatchersUntilTheyStop()
+    {
+        var host = JoinHost();
+        var friend = JoinFriend();
+        var third = Join("third");
+        server.colonies.HandleState(friend.player, State(FriendFaction));
+
+        server.colonies.HandleWatch(host.player, new(FriendSettlement, true));
+        Assert.That(Watches(friend.conn), Is.EqualTo(new[] { new ServerColonyWatchPacket(FriendSettlement, true) }));
+
+        server.colonies.HandleView(friend.player, new(FriendSettlement, ColonyViewKind.Delta, [1, 2]));
+        // Not theirs to show
+        server.colonies.HandleView(third.player, new(FriendSettlement, ColonyViewKind.Delta, [3]));
+
+        Assert.That(Views(host.conn).Single().data, Is.EqualTo(new byte[] { 1, 2 }));
+        Assert.That(Views(third.conn), Is.Empty);
+
+        server.colonies.HandleWatch(host.player, new(FriendSettlement, false));
+        Assert.That(Watches(friend.conn).Last().watching, Is.False);
+        server.colonies.HandleView(friend.player, new(FriendSettlement, ColonyViewKind.Delta, [1]));
+        Assert.That(Views(host.conn), Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void OfflinePlayersAreShownAsSaved()
+    {
+        var host = JoinHost();
+        var friend = JoinFriend();
+        var state = State(FriendFaction);
+        state.camps = [new ColonyWorldObject(100_000_007 + ColonyManager.CampIdOffset, 43, 0, "Camp")];
+        server.colonies.HandleState(friend.player, state);
+
+        static byte[] Map(int parent)
+        {
+            var stream = new MemoryStream();
+            using (var gzip = new GZipStream(stream, CompressionMode.Compress))
+                gzip.Write(System.Text.Encoding.UTF8.GetBytes($"<li><mapInfo><parent>WorldObject_{parent}</parent></mapInfo></li>"));
+            return stream.ToArray();
+        }
+
+        var home = Map(FriendSettlement);
+        var camp = Map(100_000_009);
+        server.colonies.HandleSnapshot(friend.player, Snapshot(500, 0) with
+        {
+            mapData = new() { [100_000_007] = camp, [FriendMap] = home }
+        });
+
+        server.colonies.HandleWatch(host.player, new(FriendSettlement, true));
+        server.playerManager.SetDisconnected(friend.conn, MpDisconnectReason.ClientLeft);
+        Assert.That(Views(host.conn).Single().kind, Is.EqualTo(ColonyViewKind.OwnerLeft));
+
+        server.colonies.HandleWatch(host.player, new(FriendSettlement, true));
+        Assert.That((Views(host.conn).Last().kind, Views(host.conn).Last().data), Is.EqualTo((ColonyViewKind.SavedMap, home)));
+
+        server.colonies.HandleWatch(host.player, new(state.camps[0].id, true));
+        Assert.That(Views(host.conn).Last().data, Is.EqualTo(camp));
+
+        server.colonies.HandleWatch(host.player, new(12345, true));
+        Assert.That(Views(host.conn).Last().kind, Is.EqualTo(ColonyViewKind.Unavailable));
+    }
+
+    [Test]
+    public void StatesFromOlderVersionsAreReadable()
+    {
+        var state = State(FriendFaction);
+        var data = state.Serialize();
+
+        // Two empty lists at the end
+        var old = ColonyState.Deserialize(data[..^8]);
+        Assert.That(old.settlements, Is.EqualTo(state.settlements));
+        Assert.That((old.hostileTo.Count, old.camps.Count), Is.EqualTo((0, 0)));
+
+        state.hostileTo = [HostFaction];
+        state.camps = [new ColonyWorldObject(1, 2, 3, "Camp")];
+        var current = ColonyState.Deserialize(state.Serialize());
+        Assert.That(current.hostileTo, Is.EqualTo(state.hostileTo));
+        Assert.That(current.camps, Is.EqualTo(state.camps));
+    }
+
+    [Test]
+    public void ViewDeltasSurviveSerialization()
+    {
+        var delta = ColonyViewDelta.Empty with
+        {
+            mapTicks = 5, timeSpeed = 2, weather = "Rain", removed = [1, 2], unfogged = [3], added = [[4, 5], [6]],
+            changed = [new ViewedThing { id = 7, x = 8, z = 9, stackCount = 10, hitPoints = -1, extra = 255 }],
+            pawns = [new ViewedPawn { id = 11, x = 12, drafted = true, aiming = true, aimX = 13, activity = "Hauling" }],
+            terrain = [new ViewedCell(14, "Soil")], roofs = [new ViewedCell(15, "")],
+            shots = [new ViewedShot { projectile = "Bullet", fromX = 1.5f, toZ = 2.5f, seconds = .5f }]
+        };
+
+        var read = ColonyViewDelta.Deserialize(delta.Serialize());
+        Assert.That((read.mapTicks, read.timeSpeed, read.weather), Is.EqualTo((5, (byte)2, "Rain")));
+        Assert.That(read.removed, Is.EqualTo(delta.removed));
+        Assert.That(read.unfogged, Is.EqualTo(delta.unfogged));
+        Assert.That(read.added, Is.EqualTo(delta.added));
+        Assert.That(read.changed, Is.EqualTo(delta.changed));
+        Assert.That(read.pawns, Is.EqualTo(delta.pawns));
+        Assert.That(read.terrain, Is.EqualTo(delta.terrain));
+        Assert.That(read.roofs, Is.EqualTo(delta.roofs));
+        Assert.That(read.shots, Is.EqualTo(delta.shots));
+    }
+
+    [Test]
+    public void ViewTrackerFindsDifferences()
+    {
+        var tracker = new ViewTracker<int>();
+        Assert.That(tracker.See(1, 10, 0), Is.EqualTo(ViewTracker<int>.Change.Replace));
+        Assert.That(tracker.See(2, 20, 0), Is.EqualTo(ViewTracker<int>.Change.Replace));
+        Assert.That(tracker.FinishPass(), Is.Empty);
+
+        Assert.That(tracker.See(1, 10, 0), Is.EqualTo(ViewTracker<int>.Change.None));
+        Assert.That(tracker.FinishPass(), Is.EqualTo(new[] { 2 }));
+
+        Assert.That(tracker.See(1, 11, 0), Is.EqualTo(ViewTracker<int>.Change.Update));
+        Assert.That(tracker.See(1, 11, 1), Is.EqualTo(ViewTracker<int>.Change.Replace));
+        Assert.That(tracker.See(2, 20, 0), Is.EqualTo(ViewTracker<int>.Change.Replace));
     }
 }

@@ -34,6 +34,7 @@ namespace Multiplayer.Client
 
         private static TempGameData SaveAndReloadCore(ReloadOptimizationMode optimizationMode)
         {
+            Colonies.ColonyView.Close();
             Multiplayer.reloading = true;
 
             var tweenedPos = new Dictionary<int, Vector3>();
@@ -159,6 +160,7 @@ namespace Multiplayer.Client
 
         public static TempGameData SaveGameData()
         {
+            using var _ = Colonies.ColonyView.Hide();
             var gameDoc = SaveGameToDoc();
             var sessionData = SessionData.WriteSessionData();
             return new TempGameData(gameDoc, sessionData);

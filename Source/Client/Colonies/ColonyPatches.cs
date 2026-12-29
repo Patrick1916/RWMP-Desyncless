@@ -9,14 +9,14 @@ using Verse;
 
 namespace Multiplayer.Client.Colonies;
 
-/// The map of another player's settlement doesn't exist here. Anything that would generate it has to be unavailable.
+/// The map of another player's settlement doesn't exist here. Nothing may generate it, pawns go to that player instead.
 [HarmonyPatch(typeof(Settlement), nameof(Settlement.GetCaravanGizmos))]
 static class ForeignSettlementCaravanGizmos
 {
     static void Postfix(Settlement __instance, Caravan __0, ref IEnumerable<Gizmo> __result)
     {
         if (ColonySync.IsForeign(__instance.Faction))
-            __result = [GiveGoodsGizmo(__instance, __0)];
+            __result = [..ColonyVisits.CaravanGizmos(__instance, __0), GiveGoodsGizmo(__instance, __0)];
     }
 
     private static Gizmo GiveGoodsGizmo(Settlement settlement, Caravan caravan)
@@ -57,20 +57,22 @@ static class ForeignSettlementFloatMenu
 [HarmonyPatch(typeof(Settlement), nameof(Settlement.GetTransportersFloatMenuOptions))]
 static class ForeignSettlementTransportersFloatMenu
 {
-    static void Postfix(Settlement __instance, ref IEnumerable<FloatMenuOption> __result)
+    static void Postfix(Settlement __instance, IEnumerable<IThingHolder> __0,
+        System.Action<PlanetTile, TransportersArrivalAction> __1, ref IEnumerable<FloatMenuOption> __result)
     {
         if (ColonySync.IsForeign(__instance.Faction))
-            __result = [];
+            __result = ColonyVisits.LaunchOptions(__instance, __0, __1, false);
     }
 }
 
 [HarmonyPatch(typeof(Settlement), nameof(Settlement.GetShuttleFloatMenuOptions))]
 static class ForeignSettlementShuttleFloatMenu
 {
-    static void Postfix(Settlement __instance, ref IEnumerable<FloatMenuOption> __result)
+    static void Postfix(Settlement __instance, IEnumerable<IThingHolder> __0,
+        System.Action<PlanetTile, TransportersArrivalAction> __1, ref IEnumerable<FloatMenuOption> __result)
     {
         if (ColonySync.IsForeign(__instance.Faction))
-            __result = [];
+            __result = ColonyVisits.LaunchOptions(__instance, __0, __1, true);
     }
 }
 

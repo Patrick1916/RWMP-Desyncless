@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using Multiplayer.Common.Networking.Packet;
 
@@ -14,6 +16,9 @@ public class ColonyManager(MultiplayerServer server)
 {
     /// Ids are split into ranges of this size, see <see cref="Colony.slot"/>
     public const int IdsPerSlot = 100_000_000;
+    /// Maps which don't belong to a settlement, like camps, are published by their own id. This keeps it apart from the
+    /// ids of settlements.
+    public const int CampIdOffset = IdsPerSlot / 2;
     public const int MaxSlots = int.MaxValue / IdsPerSlot;
 
     private readonly Dictionary<string, Colony> colonies = new();
@@ -133,6 +138,12 @@ public class ColonyManager(MultiplayerServer server)
 
     public void Send(CommandType cmdType, int factionId, int mapId, byte[] data, ServerPlayer? source)
     {
+        if (source != null && mapId >= 0 && Get(source.Username) is { } own && SlotOf(mapId) != own.slot)
+        {
+            SendToOtherMap(cmdType, mapId, data, source, own);
+            return;
+        }
+
         foreach (var colony in Targets(cmdType, source))
         {
             var isSource = source != null && colony.username == source.Username;
@@ -143,6 +154,17 @@ public class ColonyManager(MultiplayerServer server)
                 mapId
             );
         }
+    }
+
+    /// Orders for the player's pawns on another player's map. Only the owner of the map executes them.
+    private void SendToOtherMap(CommandType cmdType, int mapId, byte[] data, ServerPlayer source, Colony own)
+    {
+        // The rest, like the map's tempo, is up to its owner
+        if (cmdType is not (CommandType.Sync or CommandType.Designator or CommandType.DebugTools)) return;
+
+        var target = All.FirstOrDefault(c => c.slot == SlotOf(mapId));
+        if (target != null && server.GetPlayer(target.username) is { IsPlaying: true })
+            Issue(target, cmdType, source.id, data, own.factionId, mapId);
     }
 
     private IEnumerable<Colony> Targets(CommandType cmdType, ServerPlayer? source)
@@ -251,7 +273,9 @@ public class ColonyManager(MultiplayerServer server)
                 return;
 
         var writer = new ByteWriter();
+        writer.WriteByte((byte)packet.kind);
         writer.WriteString(player.Username);
+        writer.WriteInt32(source.factionId);
         writer.WritePrefixedBytes(packet.data);
         Issue(target, CommandType.ColonyTransfer, ScheduledCommand.NoPlayer, writer.ToArray(), target.factionId);
 
@@ -276,10 +300,100 @@ public class ColonyManager(MultiplayerServer server)
         return true;
     }
 
+    // Settlements being watched, by the name of the watcher
+    private readonly Dictionary<string, int> watched = new();
+
+    private Colony? OwnerOf(int settlementId) =>
+        All.FirstOrDefault(c => c.publicState is { } s && s.settlements.Concat(s.camps).Any(o => o.id == settlementId));
+
+    private void StopWatching(string username)
+    {
+        if (!watched.Remove(username, out var settlementId) || watched.ContainsValue(settlementId)) return;
+
+        if (OwnerOf(settlementId) is { } owner && server.GetPlayer(owner.username) is { IsPlaying: true } player)
+            player.SendPacket(new ServerColonyWatchPacket(settlementId, false));
+    }
+
+    public void HandleWatch(ServerPlayer player, ClientColonyWatchPacket packet)
+    {
+        StopWatching(player.Username);
+        if (!packet.watching) return;
+
+        var owner = OwnerOf(packet.settlementId);
+        if (owner == null || owner.username == player.Username)
+        {
+            SendView(player, new(packet.settlementId, ColonyViewKind.Unavailable, []));
+            return;
+        }
+
+        if (server.GetPlayer(owner.username) is { IsPlaying: true, status: PlayerStatus.Playing } ownerPlayer)
+        {
+            watched[player.Username] = packet.settlementId;
+            ownerPlayer.SendPacket(new ServerColonyWatchPacket(packet.settlementId, true));
+        }
+        else if (FindSavedMap(owner, packet.settlementId) is { } map)
+            SendView(player, new(packet.settlementId, ColonyViewKind.SavedMap, map));
+        else
+            SendView(player, new(packet.settlementId, ColonyViewKind.Unavailable, []));
+    }
+
+    /// Maps are compressed xml and reference the settlement they belong to
+    private static byte[]? FindSavedMap(Colony colony, int settlementId)
+    {
+        if (colony.mapData.TryGetValue(settlementId - CampIdOffset, out var camp))
+            return camp;
+
+        var marker = $"<parent>WorldObject_{settlementId}</parent>";
+
+        foreach (var data in colony.mapData.Values)
+        {
+            try
+            {
+                using var gzip = new GZipStream(new MemoryStream(data), CompressionMode.Decompress);
+                using var reader = new StreamReader(gzip);
+
+                // It's part of the map info at the very beginning
+                var start = new char[65536];
+                var length = reader.ReadBlock(start, 0, start.Length);
+                if (new string(start, 0, length).Contains(marker))
+                    return data;
+            }
+            catch (InvalidDataException e)
+            {
+                ServerLog.Error($"Couldn't read a map of {colony.username}: {e.Message}");
+            }
+        }
+
+        return colony.mapData.Count == 1 ? colony.mapData.Values.First() : null;
+    }
+
+    public void HandleView(ServerPlayer player, ClientColonyViewPacket packet)
+    {
+        if (OwnerOf(packet.settlementId) is not { } owner || owner.username != player.Username) return;
+
+        foreach (var (watcher, settlementId) in watched)
+            if (settlementId == packet.settlementId && server.GetPlayer(watcher) is { IsPlaying: true } watchingPlayer)
+                SendView(watchingPlayer, new(packet.settlementId, packet.kind, packet.data));
+    }
+
+    private static void SendView(ServerPlayer player, ServerColonyViewPacket packet) =>
+        player.conn.SendFragmented(packet.Serialize());
+
     public void OnDisconnect(ServerPlayer player)
     {
-        if (Get(player.Username) is { } colony)
-            Persist(colony);
+        StopWatching(player.Username);
+
+        if (Get(player.Username) is not { } colony) return;
+        Persist(colony);
+
+        // Watching it again shows what was saved
+        foreach (var (watcher, settlementId) in watched.ToList())
+        {
+            if (OwnerOf(settlementId) != colony) continue;
+            watched.Remove(watcher);
+            if (server.GetPlayer(watcher) is { IsPlaying: true } watchingPlayer)
+                SendView(watchingPlayer, new(settlementId, ColonyViewKind.OwnerLeft, []));
+        }
     }
 
     private void Persist(Colony colony)

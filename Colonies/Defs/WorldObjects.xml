@@ -14,4 +14,15 @@
     <useDynamicDrawer>true</useDynamicDrawer>
   </WorldObjectDef>
 
+  <!-- Shows a map of another player that isn't a settlement. The map itself only exists in that player's world. -->
+  <WorldObjectDef>
+    <defName>MpColonyCamp</defName>
+    <label>camp</label>
+    <description>A place where another player is right now.</description>
+    <worldObjectClass>Multiplayer.Client.Colonies.ColonyCampMarker</worldObjectClass>
+    <selectable>true</selectable>
+    <expandingIcon>true</expandingIcon>
+    <expandingIconPriority>60</expandingIconPriority>
+  </WorldObjectDef>
+
 </Defs>

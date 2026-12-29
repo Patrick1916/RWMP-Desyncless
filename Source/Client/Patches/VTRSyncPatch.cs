@@ -75,6 +75,9 @@ namespace Multiplayer.Client.Patches
         {
             if (!Enabled || Multiplayer.reloading || Multiplayer.Client is not { State: ConnectionStateEnum.ClientPlaying }) return;
 
+            if (Colonies.ColonyView.IsViewId(current))
+                current = WorldMapId;
+
             // Reloading can change the local view without reporting it. Use the
             // last sent map as the previous map so the server sees a valid chain.
             viewedMap.Report(current, (previous, next) =>

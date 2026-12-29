@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <LanguageData>
   <MpSeparateColonies>Getrennte Kolonien</MpSeparateColonies>
-  <MpSeparateColoniesDesc>Jeder Spieler berechnet nur seine eigene Kolonie und bekommt von den anderen nur mitgeteilt, was passiert. Zwischen den Kolonien sind so keine Desyncs möglich.\n\nSpieler sehen die Siedlungen und Karawanen der anderen auf der Weltkarte und können sich Waren schicken, aber die Karten der anderen nicht betreten.\n\nBenötigt Multifaction. Lässt sich nicht mehr ändern, sobald das Spiel damit gehostet wurde.</MpSeparateColoniesDesc>
+  <MpSeparateColoniesDesc>Jeder Spieler berechnet nur seine eigene Kolonie und bekommt von den anderen nur mitgeteilt, was passiert. Zwischen den Kolonien sind so keine Desyncs möglich.\n\nSpieler sehen die Siedlungen, Camps und Karawanen der anderen auf der Weltkarte. Sie können deren Karten live ansehen, Waren schicken und sich gegenseitig besuchen oder angreifen.\n\nBenötigt Multifaction. Lässt sich nicht mehr ändern, sobald das Spiel damit gehostet wurde.</MpSeparateColoniesDesc>
   <MpColonyNotice>{0}: {1}</MpColonyNotice>
   <MpColonyGiveGoods>Waren übergeben</MpColonyGiveGoods>
   <MpColonyGiveGoodsDesc>Übergibt alles, was diese Karawane trägt, außer Nahrung, an den anderen Spieler. Er erhält es per Landekapsel, auch wenn er gerade nicht online ist.</MpColonyGiveGoodsDesc>
@@ -11,4 +11,39 @@
   <MpColonyGoodsReceivedLabel>Waren von {0}</MpColonyGoodsReceivedLabel>
   <MpColonyGoodsReceived>{0} hat dir geschickt:\n\n{1}</MpColonyGoodsReceived>
   <MpColonyCaravanOf>{0} ({1})</MpColonyCaravanOf>
+  <MpColonyViewRequested>Karte von {0} wird geladen...</MpColonyViewRequested>
+  <MpColonyViewLoading>Karte wird geladen</MpColonyViewLoading>
+  <MpColonyViewOwnerLeft>Der andere Spieler ist offline. Du siehst den letzten Stand seiner Karte.</MpColonyViewOwnerLeft>
+  <MpColonyViewUnavailable>Diese Karte kann gerade nicht angezeigt werden.</MpColonyViewUnavailable>
+  <MpColonyViewSaved>{0} ist offline. Du siehst den zuletzt gespeicherten Stand.</MpColonyViewSaved>
+  <MpColonyWatch>Karte ansehen</MpColonyWatch>
+  <MpColonyWatchDesc>Zeigt die Karte des anderen Spielers live. Ist er offline, siehst du den zuletzt gespeicherten Stand.</MpColonyWatchDesc>
+  <MpColonyRelation>Beziehung ändern</MpColonyRelation>
+  <MpColonyRelationDesc>Legt fest, ob du {0} feindlich gesinnt bist. Sobald es einer von euch ist, könnt ihr euch gegenseitig angreifen und die Türen des anderen nicht mehr öffnen.</MpColonyRelationDesc>
+  <MpColonyStillHostile>{0} ist dir gegenüber weiterhin feindlich gesinnt.</MpColonyStillHostile>
+  <MpColonyNowHostile>{0} ist dir jetzt feindlich gesinnt!</MpColonyNowHostile>
+  <MpColonyNoLongerHostile>{0} ist dir nicht mehr feindlich gesinnt.</MpColonyNoLongerHostile>
+  <MpColonyOffline>{0} ist gerade nicht online.</MpColonyOffline>
+  <MpColonyVisitNobody>In dieser Karawane kann niemand Befehle annehmen.</MpColonyVisitNobody>
+  <MpColonyVisitCommand>Betreten</MpColonyVisitCommand>
+  <MpColonyAttackCommand>Angreifen</MpColonyAttackCommand>
+  <MpColonyVisitCommandDesc>Schickt diese Karawane auf die Karte von {0}. Du steuerst deine Leute dort weiter selbst.</MpColonyVisitCommandDesc>
+  <MpColonyLandVisit>Bei {0} landen</MpColonyLandVisit>
+  <MpColonyLandAttack>{0} angreifen</MpColonyLandAttack>
+  <MpColonyVisitLeft>Unterwegs zu {0}.</MpColonyVisitLeft>
+  <MpColonyVisitTooMuch>{0} trägt zu viele verschiedene Dinge, um die Karte des anderen Spielers zu betreten.</MpColonyVisitTooMuch>
+  <MpColonyVisitLabel>Besuch von {0}</MpColonyVisitLabel>
+  <MpColonyVisit>Besuch von {0} ist eingetroffen:\n\n{1}</MpColonyVisit>
+  <MpColonyAttackLabel>Angriff von {0}</MpColonyAttackLabel>
+  <MpColonyAttack>{0} greift dich an:\n\n{1}</MpColonyAttack>
+  <MpColonyLeave>Karte verlassen</MpColonyLeave>
+  <MpColonyLeaveDesc>Geht zum Kartenrand und kehrt von dort als Karawane auf die Weltkarte zurück.</MpColonyLeaveDesc>
+  <MpColonyTakeOff>Abheben</MpColonyTakeOff>
+  <MpColonyTakeOffDesc>Nimmt alle deine Leute und Tiere mit, die höchstens 15 Felder entfernt sind, dazu die Ladung. Das Shuttle steht danach als Karawane auf der Weltkarte und kann von dort nach Hause fliegen.</MpColonyTakeOffDesc>
+  <MpColonyReturnedLabel>Zurück vom Besuch</MpColonyReturnedLabel>
+  <MpColonyReturned>Deine Leute haben die Karte des anderen Spielers verlassen und sind wieder als Karawane unterwegs.</MpColonyReturned>
+  <MpColonyLostLabel>{0} verloren</MpColonyLostLabel>
+  <MpColonyDied>{0} ist auf der Karte des anderen Spielers gestorben.</MpColonyDied>
+  <MpColonyJoinedOther>{0} hat sich {1} angeschlossen.</MpColonyJoinedOther>
+  <MpColonyTileTaken>{0} hat hier schon eine Karte. Betritt sie, statt eine eigene zu eröffnen.</MpColonyTileTaken>
 </LanguageData>

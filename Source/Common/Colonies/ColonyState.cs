@@ -14,6 +14,12 @@ public record struct ColonyState : IPacketBufferable
     public List<ColonyWorldObject> settlements;
     public List<ColonyWorldObject> caravans;
 
+    /// Factions of the players this one considers an enemy
+    public List<int> hostileTo;
+
+    /// Maps other than settlements, see <see cref="ColonyManager.CampIdOffset"/>
+    public List<ColonyWorldObject> camps;
+
     // Has to fit into a command
     public const int MaxWorldObjects = 200;
     public const int MaxNameLength = 64;
@@ -27,6 +33,15 @@ public record struct ColonyState : IPacketBufferable
         buf.Bind(ref b);
         buf.Bind(ref settlements, BinderOf.Identity<ColonyWorldObject>(), MaxWorldObjects);
         buf.Bind(ref caravans, BinderOf.Identity<ColonyWorldObject>(), MaxWorldObjects);
+
+        // Missing in worlds from before protocol 1059
+        hostileTo ??= [];
+        camps ??= [];
+        if (buf is not PacketReader || buf.DataRemaining)
+        {
+            buf.Bind(ref hostileTo, BinderOf.Int(), ColonyManager.MaxSlots);
+            buf.Bind(ref camps, BinderOf.Identity<ColonyWorldObject>(), MaxWorldObjects);
+        }
     }
 
     public byte[] Serialize()

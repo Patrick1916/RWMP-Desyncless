@@ -11,7 +11,7 @@ namespace Multiplayer.Client
     {
         static void Postfix(Thing __instance)
         {
-            if (Multiplayer.game == null) return;
+            if (Multiplayer.game == null || Colonies.ColonyView.Applying) return;
 
             if (__instance.def.HasThingIDNumber)
             {
@@ -27,7 +27,7 @@ namespace Multiplayer.Client
     {
         static void Postfix(Thing __instance)
         {
-            if (Multiplayer.game == null) return;
+            if (Multiplayer.game == null || Colonies.ColonyView.Applying) return;
 
             ScribeUtil.sharedCrossRefs.Unregister(__instance);
             Multiplayer.ThingsById.Unregister(__instance);
@@ -40,7 +40,7 @@ namespace Multiplayer.Client
     {
         static void Postfix(PassingShip vis)
         {
-            if (Multiplayer.game == null) return;
+            if (Multiplayer.game == null || Colonies.ColonyView.Applying) return;
             ScribeUtil.sharedCrossRefs.RegisterLoaded(vis);
         }
     }
@@ -51,7 +51,7 @@ namespace Multiplayer.Client
     {
         static void Postfix(PassingShip vis)
         {
-            if (Multiplayer.game == null) return;
+            if (Multiplayer.game == null || Colonies.ColonyView.Applying) return;
             ScribeUtil.sharedCrossRefs.Unregister(vis);
         }
     }
@@ -62,7 +62,7 @@ namespace Multiplayer.Client
     {
         static void Postfix(PassingShipManager __instance)
         {
-            if (Multiplayer.game == null) return;
+            if (Multiplayer.game == null || Colonies.ColonyView.Applying) return;
 
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
                 foreach (var ship in __instance.passingShips)
@@ -76,7 +76,7 @@ namespace Multiplayer.Client
     {
         static void Postfix(Bill bill)
         {
-            if (Multiplayer.game == null) return;
+            if (Multiplayer.game == null || Colonies.ColonyView.Applying) return;
             ScribeUtil.sharedCrossRefs.RegisterLoaded(bill);
         }
     }
@@ -87,7 +87,7 @@ namespace Multiplayer.Client
     {
         static void Prefix(BillStack __instance)
         {
-            if (Multiplayer.game == null) return;
+            if (Multiplayer.game == null || Colonies.ColonyView.Applying) return;
 
             foreach (var bill in __instance.bills)
                 if (!bill.CompletableEver)
@@ -101,7 +101,7 @@ namespace Multiplayer.Client
     {
         static void Postfix(Bill bill)
         {
-            if (Multiplayer.game == null) return;
+            if (Multiplayer.game == null || Colonies.ColonyView.Applying) return;
             ScribeUtil.sharedCrossRefs.Unregister(bill);
         }
     }
@@ -112,7 +112,7 @@ namespace Multiplayer.Client
     {
         static void Postfix(BillStack __instance)
         {
-            if (Multiplayer.game == null) return;
+            if (Multiplayer.game == null || Colonies.ColonyView.Applying) return;
 
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
                 foreach (var bill in __instance.bills)
@@ -126,7 +126,7 @@ namespace Multiplayer.Client
     {
         static void Postfix(WorldObject __instance)
         {
-            if (Multiplayer.game == null) return;
+            if (Multiplayer.game == null || Colonies.ColonyView.Applying) return;
             ScribeUtil.sharedCrossRefs.RegisterLoaded(__instance);
         }
     }
@@ -137,7 +137,7 @@ namespace Multiplayer.Client
     {
         static void Postfix(WorldObject __instance)
         {
-            if (Multiplayer.game == null) return;
+            if (Multiplayer.game == null || Colonies.ColonyView.Applying) return;
             ScribeUtil.sharedCrossRefs.Unregister(__instance);
         }
     }
@@ -148,7 +148,7 @@ namespace Multiplayer.Client
     {
         static void Postfix(Faction faction)
         {
-            if (Multiplayer.game == null) return;
+            if (Multiplayer.game == null || Colonies.ColonyView.Applying) return;
             ScribeUtil.sharedCrossRefs.RegisterLoaded(faction);
         }
     }
@@ -159,7 +159,7 @@ namespace Multiplayer.Client
     {
         static void Postfix(Map map)
         {
-            if (Multiplayer.game == null) return;
+            if (Multiplayer.game == null || Colonies.ColonyView.Applying) return;
             ScribeUtil.sharedCrossRefs.RegisterLoaded(map);
         }
     }
@@ -170,7 +170,7 @@ namespace Multiplayer.Client
     {
         static void Prefix(Map map)
         {
-            if (Multiplayer.game == null) return;
+            if (Multiplayer.game == null || Colonies.ColonyView.Applying) return;
 
             ScribeUtil.sharedCrossRefs.UnregisterAllFrom(map);
             Multiplayer.ThingsById.UnregisterAllFrom(map);
@@ -185,7 +185,7 @@ namespace Multiplayer.Client
     {
         static void Postfix()
         {
-            if (Multiplayer.game == null) return;
+            if (Multiplayer.game == null || Colonies.ColonyView.Applying) return;
             if (!LoadGameMarker.loading) return;
 
             RegisterCrossRefs();
@@ -245,7 +245,7 @@ namespace Multiplayer.Client
     {
         static void Postfix(Thing item)
         {
-            if (Multiplayer.game == null) return;
+            if (Multiplayer.game == null || Colonies.ColonyView.Applying) return;
 
             if (item.def.HasThingIDNumber && item.thingIDNumber >= 0)
             {
@@ -261,7 +261,7 @@ namespace Multiplayer.Client
     {
         static void Postfix(Thing item)
         {
-            if (Multiplayer.game == null) return;
+            if (Multiplayer.game == null || Colonies.ColonyView.Applying) return;
 
             ScribeUtil.sharedCrossRefs.Unregister(item);
             Multiplayer.ThingsById.Unregister(item);
@@ -274,7 +274,7 @@ namespace Multiplayer.Client
     {
         static void Postfix(ThingOwner __instance)
         {
-            if (Multiplayer.Client == null || Scribe.mode != LoadSaveMode.PostLoadInit) return;
+            if (Multiplayer.Client == null || Colonies.ColonyView.Applying || Scribe.mode != LoadSaveMode.PostLoadInit) return;
 
             // Should we allow other subclasses of ThingOwner beside ThingOwner<>?
             // I'm unable to find any mod that extends this class, so I can't say for certain how it would affect other mods.
@@ -300,7 +300,7 @@ namespace Multiplayer.Client
     {
         public static void Postfix(TransportShip s)
         {
-            if (Multiplayer.game == null) return;
+            if (Multiplayer.game == null || Colonies.ColonyView.Applying) return;
             ScribeUtil.sharedCrossRefs.RegisterLoaded(s);
         }
     }
@@ -310,7 +310,7 @@ namespace Multiplayer.Client
     {
         public static void Postfix(TransportShip s)
         {
-            if (Multiplayer.game == null) return;
+            if (Multiplayer.game == null || Colonies.ColonyView.Applying) return;
             ScribeUtil.sharedCrossRefs.Unregister(s);
         }
     }
@@ -320,7 +320,7 @@ namespace Multiplayer.Client
     {
         static void Postfix(TransportShipManager __instance)
         {
-            if (Multiplayer.game == null) return;
+            if (Multiplayer.game == null || Colonies.ColonyView.Applying) return;
 
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
                 foreach (var ship in __instance.ships)

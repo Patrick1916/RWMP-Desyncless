@@ -34,6 +34,20 @@ public static class ColonySync
         Active && faction is { IsPlayer: true } && faction != Multiplayer.WorldComp.spectatorFaction &&
         !IsOwn(faction.loadID);
 
+    public static bool IsOnline(Faction faction) =>
+        Multiplayer.session.players.Any(p => p.factionId == faction.loadID && p.status == PlayerStatus.Playing);
+
+    /// The id other players know one of our maps by
+    public static int SharedIdOf(Map map) =>
+        map.Parent is Settlement settlement && IsOwnPlayer(settlement.Faction)
+            ? settlement.ID
+            : map.uniqueID + ColonyManager.CampIdOffset;
+
+    public static Map FindSharedMap(int id) =>
+        Find.Maps.FirstOrDefault(m => !ColonyView.IsView(m) && SharedIdOf(m) == id);
+
+    private static bool IsOwnPlayer(Faction faction) => faction is { IsPlayer: true } && IsOwn(faction.loadID);
+
     /// <summary>
     /// Turns the world somebody else started in into the beginning of our own.
     /// </summary>
@@ -110,6 +124,7 @@ public static class ColonySync
 
     private const float StateInterval = 5f;
     private static float nextStateAt;
+    private static int lastMapCount;
     private static ConnectionBase stateSentTo;
     private static byte[] lastState;
 
@@ -120,9 +135,11 @@ public static class ColonySync
             Multiplayer.game == null ||
             Current.ProgramState != ProgramState.Playing || LongEventHandler.AnyEventNowOrWaiting ||
             Multiplayer.Client.State != ConnectionStateEnum.ClientPlaying ||
-            Time.realtimeSinceStartup < nextStateAt)
+            Time.realtimeSinceStartup < nextStateAt && Find.Maps.Count == lastMapCount)
             return;
 
+        // Others should hear about a new camp before they open their own on the same tile
+        lastMapCount = Find.Maps.Count;
         nextStateAt = Time.realtimeSinceStartup + StateInterval;
 
         var faction = Multiplayer.RealPlayerFaction;
@@ -159,6 +176,14 @@ public static class ColonySync
                 .Where(c => c.Faction == faction)
                 .Select(c => ToNet(c, c.Name))
                 .Take(ColonyState.MaxWorldObjects)
+                .ToList(),
+            hostileTo = Multiplayer.WorldComp.hostileTo.ToList(),
+            camps = Find.Maps
+                .Where(m => !ColonyView.IsView(m) && m is { IsPocketMap: false, Parent: { } parent } &&
+                            SharedIdOf(m) != parent.ID && m.Tile.Valid)
+                .Select(m => new ColonyWorldObject(
+                    SharedIdOf(m), m.Tile.tileId, m.Tile.layerId, Shorten(m.Parent.Label)))
+                .Take(ColonyState.MaxWorldObjects)
                 .ToList()
         };
     }
@@ -168,6 +193,10 @@ public static class ColonySync
 
     private static string Shorten(string s) =>
         s == null ? "" : s.Length > ColonyState.MaxNameLength ? s.Substring(0, ColonyState.MaxNameLength) : s;
+
+    /// Doesn't depend on who is looking, as this is used when executing commands
+    private static Faction OwnFaction => Find.FactionManager.AllFactions.FirstOrDefault(f =>
+        IsOwnPlayer(f) && f != Multiplayer.WorldComp.spectatorFaction);
 
     /// Executed as a command
     public static void ApplyState(ColonyState state)
@@ -181,6 +210,8 @@ public static class ColonySync
 
         faction.Name = state.factionName;
         faction.color = color;
+
+        ColonyRelations.Apply(OwnFaction, faction, state.hostileTo.Any(IsOwn));
 
         ApplyWorldObjects(
             state.settlements,
@@ -196,6 +227,14 @@ public static class ColonySync
             ColonyCaravanMarker.Def,
             faction,
             (caravan, name) => caravan.name = name
+        );
+
+        ApplyWorldObjects(
+            state.camps,
+            Find.WorldObjects.AllWorldObjects.OfType<ColonyCampMarker>().Where(c => c.Faction == faction).ToList(),
+            ColonyCampMarker.Def,
+            faction,
+            (camp, name) => camp.name = name
         );
     }
 

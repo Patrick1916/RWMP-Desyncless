@@ -55,6 +55,20 @@ namespace Multiplayer.Common
         }
 
         [TypedPacketHandler]
+        public void HandleColonyWatch(ClientColonyWatchPacket packet)
+        {
+            if (Server.colonies.Enabled)
+                Server.colonies.HandleWatch(Player, packet);
+        }
+
+        [TypedPacketHandler]
+        public void HandleColonyView(ClientColonyViewPacket packet)
+        {
+            if (Server.colonies.Enabled)
+                Server.colonies.HandleView(Player, packet);
+        }
+
+        [TypedPacketHandler]
         public void HandleTraces(ClientTracesPacket packet)
         {
             if (!Player.IsHost) return;

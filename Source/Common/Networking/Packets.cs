@@ -40,6 +40,8 @@ public enum Packets : byte
     Client_ColonyState,
     Client_ColonyTransfer,
     Client_ColonyNotice,
+    Client_ColonyWatch,
+    Client_ColonyView,
 
     // Joining
     Server_ProtocolOk,
@@ -68,6 +70,8 @@ public enum Packets : byte
     Server_Traces,
     Server_SetFaction,
     Server_RequestRejoin,
+    Server_ColonyWatch,
+    Server_ColonyView,
 
     // All states (Joining, Loading, Playing)
     Server_Disconnect,

@@ -22,6 +22,12 @@ public class MultiplayerWorldComp : IHasSessionData
 
     public Faction spectatorFaction;
 
+    // Only used with separate colonies: the players we're hostile to, the ones who are hostile to us, and our pawns
+    // on other players' maps
+    public List<int> hostileTo = new();
+    public List<int> hostileFrom = new();
+    public List<Pawn> awayPawns = new();
+
     private int currentFactionId;
 
     public MultiplayerWorldComp(World world)
@@ -39,6 +45,18 @@ public class MultiplayerWorldComp : IHasSessionData
         // Ensure a pause lock session exists if there's any pause locks registered
         if (!PauseLockSession.pauseLocks.NullOrEmpty() && Scribe.mode == LoadSaveMode.PostLoadInit)
             sessionManager.AddSession(new PauseLockSession(null));
+
+        Scribe_Collections.Look(ref hostileTo, "colonyHostileTo", LookMode.Value);
+        Scribe_Collections.Look(ref hostileFrom, "colonyHostileFrom", LookMode.Value);
+        Scribe_Collections.Look(ref awayPawns, "colonyAwayPawns", LookMode.Reference);
+
+        if (Scribe.mode == LoadSaveMode.PostLoadInit)
+        {
+            hostileTo ??= new List<int>();
+            hostileFrom ??= new List<int>();
+            awayPawns ??= new List<Pawn>();
+            awayPawns.RemoveAll(p => p == null);
+        }
 
         DoBackCompat();
     }

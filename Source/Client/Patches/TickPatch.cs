@@ -110,11 +110,14 @@ namespace Multiplayer.Client
             if (MpVersion.IsDebug)
                 SimpleProfiler.Start();
 
-            RunCmds();
-            if  (LongEventHandler.eventQueue.Count == 0)
+            using (Colonies.ColonyView.Hide())
             {
-                DoUpdate(out var worked);
-                if (worked) workTicks++;
+                RunCmds();
+                if  (LongEventHandler.eventQueue.Count == 0)
+                {
+                    DoUpdate(out var worked);
+                    if (worked) workTicks++;
+                }
             }
 
             if (MpVersion.IsDebug)
@@ -291,7 +294,8 @@ namespace Multiplayer.Client
 
             var rate = Multiplayer.AsyncWorldTime.TickRateMultiplier(speed);
             foreach (var map in Find.Maps)
-                rate = Math.Min(rate, map.AsyncTime().TickRateMultiplier(speed));
+                if (!Colonies.ColonyView.IsView(map))
+                    rate = Math.Min(rate, map.AsyncTime().TickRateMultiplier(speed));
 
             return rate;
         }

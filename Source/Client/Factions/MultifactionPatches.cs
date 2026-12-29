@@ -305,6 +305,12 @@ static class PawnChangeRelationGizmo
         {
             var otherFaction = __instance.Faction;
 
+            if (Colonies.ColonySync.IsForeign(otherFaction))
+            {
+                yield return Colonies.ColonyRelations.Gizmo(otherFaction);
+                yield break;
+            }
+
             yield return new Command_Action
             {
                 defaultLabel = "Change faction relation",

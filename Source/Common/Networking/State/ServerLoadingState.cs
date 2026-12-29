@@ -108,6 +108,7 @@ public class ServerLoadingState : AsyncConnectionState
         writer.WriteInt32(colony.SentCmds);
         writer.WriteBool(false); // Frozen
         writer.WriteBool(true); // Separate colonies
+        writer.WriteBool(Server.settings.debugMode);
         writer.WriteInt32(colony.slot);
         writer.WriteBool(colony.fresh);
         writer.WritePrefixedBytes(colony.savedGame);

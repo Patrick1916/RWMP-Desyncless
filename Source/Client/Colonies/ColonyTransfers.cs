@@ -71,6 +71,7 @@ public static class ColonyTransfers
             Multiplayer.Client.SendFragmented(new ClientColonyTransferPacket
             {
                 transferId = $"{Find.TickManager.TicksGame}:{caravan.ID}:{goods[0].thingIDNumber}:{i}",
+                kind = ColonyTransferKind.Goods,
                 targetFactionId = settlement.Faction.loadID,
                 data = GZipStream.CompressBuffer(writer.ToArray())
             }.Serialize());
@@ -84,8 +85,31 @@ public static class ColonyTransfers
     /// Executed as a command
     public static void Receive(ByteReader reader, Faction faction)
     {
+        var kind = (ColonyTransferKind)reader.ReadByte();
         var sender = reader.ReadString();
-        var batch = new ByteReader(GZipStream.UncompressBuffer(reader.ReadPrefixedBytes()));
+        var senderFactionId = reader.ReadInt32();
+        var data = reader.ReadPrefixedBytes();
+
+        switch (kind)
+        {
+            case ColonyTransferKind.Goods:
+                ReceiveGoods(data, sender, faction);
+                break;
+            case ColonyTransferKind.Visit:
+                ColonyVisits.ReceiveVisit(new ByteReader(data), sender, senderFactionId, faction);
+                break;
+            case ColonyTransferKind.Return:
+                ColonyVisits.ReceiveReturn(new ByteReader(data), faction);
+                break;
+            case ColonyTransferKind.Lost:
+                ColonyVisits.ReceiveLost(new ByteReader(data));
+                break;
+        }
+    }
+
+    private static void ReceiveGoods(byte[] data, string sender, Faction faction)
+    {
+        var batch = new ByteReader(GZipStream.UncompressBuffer(data));
 
         var things = new List<Thing>();
         var count = batch.ReadInt32();
