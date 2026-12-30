@@ -221,7 +221,8 @@ public static class ColonySync
             Find.WorldObjects.Settlements.Where(s => s.Faction == faction && !s.HasMap).ToList(),
             WorldObjectDefOf.Settlement,
             faction,
-            (settlement, name) => settlement.Name = name
+            // Empty until the player has named it
+            (settlement, name) => settlement.Name = name.NullOrEmpty() ? state.factionName : name
         );
 
         ApplyWorldObjects(

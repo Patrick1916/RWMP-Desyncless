@@ -137,8 +137,16 @@ public static class ColonyViewHost
             ScribeUtil.StartWritingToDoc();
             Scribe.EnterNode("maps");
             Scribe_Deep.Look(ref map, "li");
+            ColonyViewExtras.Write(map.listerThings.AllThings);
             Scribe.ExitNode();
-            data = ScribeUtil.XmlToByteArray(ScribeUtil.FinishWritingToDoc().DocumentElement!["li"]);
+
+            // Everything travels as a part of the map
+            var root = ScribeUtil.FinishWritingToDoc().DocumentElement!;
+            var mapNode = root["li"]!;
+            foreach (var name in ColonyViewExtras.Nodes)
+                if (root[name] is { } extra)
+                    mapNode.AppendChild(extra);
+            data = ScribeUtil.XmlToByteArray(mapNode);
         }
         finally
         {
@@ -203,7 +211,7 @@ public static class ColonyViewHost
             switch (watch.things.See(thing.thingIDNumber, state, SignatureOf(thing)))
             {
                 case ViewTracker<ViewedThing>.Change.Replace:
-                    watch.delta.added.Add(ScribeUtil.WriteExposable(thing));
+                    watch.delta.added.Add(WriteThing(thing));
                     serialized++;
                     break;
                 case ViewTracker<ViewedThing>.Change.Update:
@@ -212,6 +220,9 @@ public static class ColonyViewHost
             }
         }
     }
+
+    private static byte[] WriteThing(Thing thing) =>
+        ScribeUtil.WriteExposable(thing, beforeElement: () => ColonyViewExtras.Write([thing]));
 
     private static ViewedThing StateOf(Thing thing) => new()
     {
@@ -296,7 +307,7 @@ public static class ColonyViewHost
 
                 if (change == ViewTracker<ViewedPawn>.Change.Replace)
                 {
-                    watch.delta.added.Add(ScribeUtil.WriteExposable(pawn));
+                    watch.delta.added.Add(WriteThing(pawn));
                     watch.pawnsSent[id] = (signature, now);
                 }
 

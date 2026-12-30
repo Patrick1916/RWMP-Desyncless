@@ -117,7 +117,7 @@ public static class ColonyView
         }
         catch (Exception e)
         {
-            Log.Error($"Multiplayer: couldn't load the map of {settlement.Label}: {e}");
+            Log.Error($"Multiplayer: couldn't load the map of {settlement.Faction.Name}: {e}");
             // The map would still be drawn after it's gone
             var actions = LongEventHandler.toExecuteWhenFinished;
             if (actions.Count > pendingActions)
@@ -140,10 +140,19 @@ public static class ColonyView
         if (!isLive)
             Messages.Message("MpColonyViewSaved".Translate(settlement.Faction.Name), MessageTypeDefOf.CautionInput, false);
 
-        // Not before the map has been drawn for the first time
+        // Lights can only be updated once the map has been drawn for the first time, which happens after loading
         LongEventHandler.ExecuteWhenFinished(() =>
         {
-            if (Map == map) Show(camera);
+            if (Map != map) return;
+
+            using (new ApplyScope())
+            {
+                map.PushFaction(settlement.Faction, force: true);
+                Step("managers", () => map.AsyncTime().UpdateManagers());
+                map.PopFaction();
+            }
+
+            Show(camera);
         });
     }
 
@@ -167,10 +176,14 @@ public static class ColonyView
         root.AppendChild(mapNode);
         doc.AppendChild(root);
 
+        foreach (var name in ColonyViewExtras.Nodes)
+            if (mapNode[name] is { } extra)
+                root.AppendChild(extra);
+
         foreach (var name in new[] { "lords", "reservations" })
             foreach (XmlNode node in mapNode.SelectNodes($".//{name}")!)
                 node.RemoveAll();
-        PrepareXml(mapNode);
+        PrepareXml(root);
 
         Map map = null;
         SaveCompression.doSaveCompression = true;
@@ -179,6 +192,7 @@ public static class ColonyView
         {
             Read(doc, () =>
             {
+                ColonyViewExtras.Read();
                 Scribe_Deep.Look(ref map, mapNode.Name);
                 if (map == null) throw new Exception("No map in the data");
 
@@ -188,6 +202,8 @@ public static class ColonyView
 
                 Current.Game.maps.Add(map);
             });
+
+            map.loadedFullThings.RemoveAll(t => t == null || ColonyViewExtras.IsBroken(t));
 
             // Before anything calculates their stats
             foreach (var pawn in map.loadedFullThings.OfType<Pawn>())
@@ -205,7 +221,7 @@ public static class ColonyView
                 }
                 catch (Exception e) when (map.regionAndRoomUpdater.Enabled && map.listerThings.AllThings.Count > 0)
                 {
-                    Log.Error($"Multiplayer: couldn't fully initialize the view of {settlement.Label}, showing it anyway: {e}");
+                    Log.Error($"Multiplayer: couldn't fully initialize the view of {settlement.Faction.Name}, showing it anyway: {e}");
                 }
 
                 foreach (var faction in Find.FactionManager.AllFactions.Where(f => f.IsPlayer).ToList())
@@ -220,7 +236,6 @@ public static class ColonyView
                 foreach (var pawn in map.mapPawns.AllPawnsSpawned.ToList())
                     Step($"{pawn}", () => FixIdeo(pawn));
 
-                Step("managers", () => map.AsyncTime().UpdateManagers());
             }
             finally
             {
@@ -311,7 +326,11 @@ public static class ColonyView
         PrepareXml(doc.DocumentElement);
 
         Thing thing = null;
-        Read(doc, () => Scribe_Deep.Look(ref thing, "root"));
+        Read(doc, () =>
+        {
+            ColonyViewExtras.Read();
+            Scribe_Deep.Look(ref thing, "root");
+        });
 
         if (thing != null)
             thing.mapIndexOrState = -1;
@@ -447,7 +466,7 @@ public static class ColonyView
     private static void Add(byte[] data)
     {
         var thing = ReadThing(data);
-        if (thing == null) return;
+        if (thing == null || ColonyViewExtras.IsBroken(thing)) return;
 
         things.TryGetValue(thing.thingIDNumber, out var previous);
         var wasSelected = previous != null && Find.Selector.IsSelected(previous);
