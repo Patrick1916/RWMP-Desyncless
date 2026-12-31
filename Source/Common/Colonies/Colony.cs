@@ -14,7 +14,8 @@ public class Colony(string username, int slot)
 {
     public const int NoFaction = -1;
 
-    public readonly string username = username;
+    /// Only changed by ColonyManager.Assign
+    public string username = username;
 
     /// Decides the range of unique ids used by this colony, so that things from two colonies never share an id.
     public readonly int slot = slot;

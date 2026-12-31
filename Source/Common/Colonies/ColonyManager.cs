@@ -81,7 +81,7 @@ public class ColonyManager(MultiplayerServer server)
             }
             else
             {
-                var slot = colonies.Values.Select(c => c.slot).Append(BaseSlot).Max() + 1;
+                var slot = colonies.Values.Select(c => c.slot).Append(BaseSlot).Append(highestRemovedSlot).Max() + 1;
                 if (slot >= MaxSlots)
                     return null;
 
@@ -108,6 +108,128 @@ public class ColonyManager(MultiplayerServer server)
             return colony;
         }
     }
+
+    #region Changing who plays which colony
+
+    /// Never a valid username, so nobody gets the colony of the initial save
+    public const string NoOwner = "-";
+
+    // Others may still have things from a removed colony, so its ids must not be used again
+    private int highestRemovedSlot;
+
+    public void ReserveSlot(int slot) => highestRemovedSlot = Math.Max(highestRemovedSlot, slot);
+
+    /// The owner of the initial save hasn't been here yet. Null if they have. Empty if it goes to whoever joins first.
+    public string? UnclaimedBaseOwner
+    {
+        get
+        {
+            lock (sync)
+                return server.IsStandaloneServer && BaseColony == null ? server.settings.colonyOwner : null;
+        }
+    }
+
+    /// <summary>
+    /// Gives a colony to another player. If they have one already, the two are swapped, so nothing gets lost. Whoever is
+    /// affected and connected has to join again.
+    /// </summary>
+    /// <returns>False if there is no such colony</returns>
+    public bool Assign(int slot, string username)
+    {
+        lock (sync)
+        {
+            var colony = colonies.Values.FirstOrDefault(c => c.slot == slot);
+            var other = Get(username);
+
+            if (colony == null)
+            {
+                if (slot != BaseSlot || UnclaimedBaseOwner is not { } owner) return false;
+
+                if (other == null)
+                {
+                    server.settings.colonyOwner = username;
+                    return true;
+                }
+
+                // Create it for its current owner first, then swap
+                if (owner.Length == 0 || owner == NoOwner || owner == username)
+                    owner = FreeUsername();
+                server.settings.colonyOwner = owner;
+                colony = GetOrCreate(owner)!;
+            }
+
+            if (colony == other) return true;
+
+            var previous = colony.username;
+            DisconnectPlayer(previous);
+            DisconnectPlayer(username);
+
+            colonies.Remove(previous);
+            colonies.Remove(username);
+            Rename(colony, username);
+            if (other != null)
+                Rename(other, previous);
+
+            ServerLog.Log($"The colony in slot {slot} now belongs to {username} instead of {previous}");
+            return true;
+        }
+
+        void Rename(Colony colony, string to)
+        {
+            server.persistence?.RenameColony(colony, to);
+            colony.username = to;
+            colonies[to] = colony;
+            Persist(colony);
+        }
+    }
+
+    private string FreeUsername() =>
+        Enumerable.Range(1, MaxSlots + 1).Select(i => $"Frei{i}").First(name => !colonies.ContainsKey(name));
+
+    /// <summary>
+    /// Removes a player and their colony from the world. The stored colony is moved to another directory.
+    /// </summary>
+    /// <returns>False if there is no such colony</returns>
+    public bool Remove(int slot)
+    {
+        lock (sync)
+        {
+            var colony = colonies.Values.FirstOrDefault(c => c.slot == slot);
+            if (colony == null && (slot != BaseSlot || UnclaimedBaseOwner == null)) return false;
+
+            if (slot == BaseSlot)
+                server.settings.colonyOwner = NoOwner;
+            if (colony == null) return true;
+
+            DisconnectPlayer(colony.username);
+            Persist(colony);
+            server.persistence?.RetireColony(colony);
+            colonies.Remove(colony.username);
+            ReserveSlot(slot);
+
+            // Clears the others' world maps. Players who are offline get it as part of their colony's commands.
+            if (colony.publicState is { } state)
+            {
+                var empty = (state with { settlements = [], caravans = [], camps = [], conditionCausers = [] }).Serialize();
+                foreach (var other in All)
+                {
+                    Issue(other, CommandType.ColonyState, ScheduledCommand.NoPlayer, empty);
+                    Persist(other);
+                }
+            }
+
+            ServerLog.Log($"Removed {colony.username} and their colony in slot {slot}");
+            return true;
+        }
+    }
+
+    private void DisconnectPlayer(string username)
+    {
+        foreach (var player in server.playerManager.Players.Where(p => p.Username == username).ToList())
+            player.Disconnect(MpDisconnectReason.Kick);
+    }
+
+    #endregion
 
     private bool OwnsBaseColony(string username)
     {
@@ -225,19 +347,19 @@ public class ColonyManager(MultiplayerServer server)
     private IEnumerable<string> MissingPlayers(Colony waiting)
     {
         // The owner of the initial save hasn't been here yet
-        if (server.IsStandaloneServer && BaseColony == null && server.settings.colonyOwner.Length > 0)
-            yield return server.settings.colonyOwner;
+        if (UnclaimedBaseOwner is { Length: > 0 } owner && owner != NoOwner)
+            yield return owner;
 
         foreach (var colony in All)
             if (colony != waiting && IsMissing(colony))
                 yield return colony.username;
     }
 
-    private bool IsFounded(Colony colony) =>
+    public bool IsFounded(Colony colony) =>
         colony.factionId != Colony.NoFaction && colony.factionId != server.worldData.spectatorFactionId;
 
     /// Whoever is here has to have finished loading and founding their colony. Whoever left without one isn't missed.
-    private bool IsMissing(Colony colony) =>
+    public bool IsMissing(Colony colony) =>
         server.GetPlayer(colony.username) is { hasJoined: true } player
             ? !player.IsPlaying || player.status != PlayerStatus.Playing || !IsFounded(colony)
             : IsFounded(colony);

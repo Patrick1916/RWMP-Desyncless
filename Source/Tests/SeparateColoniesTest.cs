@@ -232,6 +232,60 @@ public class SeparateColoniesTest
     }
 
     [Test]
+    public void ReassigningAColonySwapsPlayers()
+    {
+        var host = JoinHost();
+        var friend = JoinFriend();
+
+        Assert.That(server.colonies.Assign(friend.colony.slot, "host"), Is.True);
+        Assert.That(server.playerManager.Players, Is.Empty);
+        Assert.That(server.colonies.Get("host"), Is.SameAs(friend.colony));
+        Assert.That(server.colonies.Get("friend"), Is.SameAs(host.colony));
+
+        Assert.That(server.colonies.Assign(friend.colony.slot, "new"), Is.True);
+        Assert.That(server.colonies.Get("host"), Is.Null);
+        Assert.That(server.colonies.Get("new")!.username, Is.EqualTo("new"));
+        Assert.That(server.colonies.Assign(7, "new"), Is.False);
+    }
+
+    [Test]
+    public void NobodyWaitsForRemovedPlayers()
+    {
+        var host = JoinHost();
+        var friend = JoinFriend();
+        server.colonies.HandleState(friend.player, State(FriendFaction));
+        server.playerManager.SetDisconnected(friend.conn, MpDisconnectReason.ClientLeft);
+        Tick();
+        Assert.That(Pauses(host.conn).Last(), Is.EqualTo("friend"));
+
+        Assert.That(server.colonies.Remove(friend.colony.slot), Is.True);
+        Tick();
+        Assert.That(Pauses(host.conn).Last(), Is.EqualTo(""));
+        var state = ColonyState.Deserialize(host.conn.SentCommands.Last(c => c.type == CommandType.ColonyState).data);
+        Assert.That((state.factionId, state.settlements.Count), Is.EqualTo((FriendFaction, 0)));
+
+        // Its ids stay reserved
+        Assert.That(Join("friend").colony.slot, Is.EqualTo(friend.colony.slot + 1));
+    }
+
+    [Test]
+    public void ColonyOfTheSaveCanBeGivenToSomebodyWhoAlreadyJoined()
+    {
+        server = CreateServer(standalone: true);
+        server.worldData.savedGame = [1];
+        server.worldData.sessionData = [];
+        server.settings.colonyOwner = "typo";
+
+        var player = JoinFriend();
+        Tick();
+        Assert.That(Pauses(player.conn).Last(), Is.EqualTo("typo"));
+
+        Assert.That(server.colonies.Assign(0, "friend"), Is.True);
+        Assert.That(server.colonies.Get("friend")!.factionId, Is.EqualTo(HostFaction));
+        Assert.That(server.colonies.Get("typo"), Is.SameAs(player.colony));
+    }
+
+    [Test]
     public void ClockWaitsForSlowPlayerOnly()
     {
         var host = JoinHost();

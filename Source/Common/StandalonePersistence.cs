@@ -245,12 +245,38 @@ public class StandalonePersistence
     {
         EnsureDirectories();
         Directory.CreateDirectory(ColoniesDir);
-        // Usernames only consist of letters, digits and underscores
-        AtomicWrite(Path.Combine(ColoniesDir, $"{colony.slot}_{colony.username}.dat"), Compress(colony.Serialize()));
+        AtomicWrite(ColonyPath(colony.slot, colony.username), Compress(colony.Serialize()));
+    }
+
+    // Usernames only consist of letters, digits and underscores
+    private string ColonyPath(int slot, string username) => Path.Combine(ColoniesDir, $"{slot}_{username}.dat");
+
+    /// There must never be two files for the same slot
+    public void RenameColony(Colony colony, string username)
+    {
+        if (File.Exists(ColonyPath(colony.slot, colony.username)))
+            File.Move(ColonyPath(colony.slot, colony.username), ColonyPath(colony.slot, username));
+    }
+
+    private string RemovedColoniesDir => Path.Combine(SavedDir, "removed_colonies");
+
+    /// Takes the colony out of the world but keeps its file
+    public void RetireColony(Colony colony)
+    {
+        var path = ColonyPath(colony.slot, colony.username);
+        if (!File.Exists(path)) return;
+
+        Directory.CreateDirectory(RemovedColoniesDir);
+        File.Move(path, Path.Combine(RemovedColoniesDir, Path.GetFileName(path)), overwrite: true);
     }
 
     public void LoadColonies(MultiplayerServer server)
     {
+        if (Directory.Exists(RemovedColoniesDir))
+            foreach (var path in Directory.GetFiles(RemovedColoniesDir, "*.dat"))
+                if (int.TryParse(Path.GetFileName(path).Split('_')[0], out var slot))
+                    server.colonies.ReserveSlot(slot);
+
         if (!Directory.Exists(ColoniesDir)) return;
 
         foreach (var path in Directory.GetFiles(ColoniesDir, "*.dat"))
