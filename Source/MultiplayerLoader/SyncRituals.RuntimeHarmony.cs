@@ -13,7 +13,7 @@ public static partial class SyncRituals
     private static readonly Dictionary<MethodBase, MethodInfo> runtimeReplacements = new();
     private static readonly Harmony runtimeHarmony = new("rwmt.Multiplayer.Rituals");
 
-    // Both ritual types share the compiled body of these generic methods, so the last one patched runs for both.
+    // All ritual types share the compiled body of these generic methods, so the last one patched runs for every type.
     // It would use the other type's static role list. Hand over to the version made for this widget's type.
     private static bool RunOriginal(object instance, MethodBase running, out object result, params object[] args)
     {
@@ -21,11 +21,24 @@ public static partial class SyncRituals
         if (!running.DeclaringType!.IsInstanceOfType(instance))
         {
             var own = AccessTools.Method(instance.GetType(), running.Name).GetDeclaredMember();
-            result = runtimeReplacements[own].Invoke(null, BindingFlags.DoNotWrapExceptions, null, [instance, .. args], null);
+            result = PatchedFor(own).Invoke(null, BindingFlags.DoNotWrapExceptions, null, [instance, .. args], null);
             return false;
         }
 
         return !runtimeSyncMethods.TryGetValue((instance.GetType(), running.Name), out var sync) || !sync.DoSync(instance, args);
+    }
+
+    // Other mods' ritual types aren't registered, so they get their version here the first time they need it.
+    private static MethodInfo PatchedFor(MethodInfo target)
+    {
+        if (!runtimeReplacements.TryGetValue(target, out var replacement))
+        {
+            // The rest are the click handlers, which take a pawn and return nothing
+            var prefix = target.Name is nameof(TryAssignAnyRole) or nameof(TryAssignReplace) or nameof(TryAssign) ? target.Name : nameof(Clicked);
+            replacement = runtimeReplacements[target] = runtimeHarmony.Patch(target, prefix: new HarmonyMethod(typeof(SyncRituals), prefix));
+        }
+
+        return replacement;
     }
 
     // The arguments are listed because Harmony writes __args back, cast to the type of the body that runs.
@@ -63,12 +76,7 @@ public static partial class SyncRituals
             runtimeSyncMethods.Add((widgetType, method), sync);
 
             // The closed generic method is the runtime target for each concrete widget.
-            var target = AccessTools.Method(widgetType, method).GetDeclaredMember();
-            if (runtimeReplacements.ContainsKey(target)) return;
-
-            // The rest are the click handlers, which take a pawn and return nothing
-            var prefix = method is nameof(TryAssignAnyRole) or nameof(TryAssignReplace) or nameof(TryAssign) ? method : nameof(Clicked);
-            runtimeReplacements[target] = runtimeHarmony.Patch(target, prefix: new HarmonyMethod(typeof(SyncRituals), prefix));
+            PatchedFor(AccessTools.Method(widgetType, method).GetDeclaredMember());
         }
 
         RegisterRitualSyncMethods(Register);
