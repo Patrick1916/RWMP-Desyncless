@@ -25,6 +25,14 @@
     <ProjectReference Include="..\SourceGen\SourceGen.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
+  <!-- Name of the release, set as an environment variable by the workflow that publishes it -->
+  <ItemGroup Condition="'$(RwmpRelease)' != ''">
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>Release</_Parameter1>
+      <_Parameter2>$(RwmpRelease)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
   <!-- Ignore any system frameworks and get the system assemblies from Krafs.Rimworld.Ref -->
   <Target Name="RemoveFramework" BeforeTargets="PrepareForBuild" DependsOnTargets="GetReferenceAssemblyPaths">
     <PropertyGroup>

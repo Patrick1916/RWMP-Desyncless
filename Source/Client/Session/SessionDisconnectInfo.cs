@@ -37,9 +37,9 @@ public struct SessionDisconnectInfo
                 "MpWrongMultiplayerVersionDesc".Translate(strVersion, proto, MpVersion.Version, MpVersion.Protocol);
 
             if (proto < MpVersion.Protocol)
-                disconnectInfo.descTranslated += "\n" + "MpWrongVersionUpdateInfoHost".Translate();
+                disconnectInfo.descTranslated += "\n" + "MpColonyServerOutdated".Translate();
             else
-                disconnectInfo.descTranslated += "\n" + "MpWrongVersionUpdateInfo".Translate();
+                disconnectInfo.descTranslated += "\n" + "MpColonyModOutdated".Translate();
         }
 
         if (reason == MpDisconnectReason.ConnectingFailed)

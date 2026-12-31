@@ -22,6 +22,7 @@ namespace Multiplayer.Client
         public static List<Func<float, float>> upperRightDrawers =
         [
             DoChatAndTicksBehind,
+            DoVersion,
             IngameDebug.DoDevInfo,
             IngameDebug.DoDebugModeLabel,
             IngameDebug.DoTimeDiffLabel
@@ -167,6 +168,18 @@ namespace Multiplayer.Client
             }
 
             return BtnHeight;
+        }
+
+        private static float DoVersion(float y)
+        {
+            const float width = 200f;
+            const float height = 18f;
+
+            var version = MpVersion.Release ?? MpVersion.BuildVersion;
+            using (MpStyle.Set(GameFont.Tiny).Set(TextAnchor.UpperRight).Set(new Color(1f, 1f, 1f, 0.6f)))
+                Widgets.Label(new Rect(UI.screenWidth - width - BtnMargin, y + 2f, width, height), version);
+
+            return height;
         }
 
         private static void IndicatorInfo(out Color color, out string text, out bool slow)

@@ -55,4 +55,6 @@
   <MpColonyConditionLabel>{0} in der Nähe</MpColonyConditionLabel>
   <MpColonyCondition>In der Welt von {0} ist etwas aufgetaucht, das auch deine Kolonie betrifft: {1} ({2}).\n\nDie Mission dazu hat {0}. Der Effekt endet, sobald der Ort zerstört ist. Ihr könnt ihn gemeinsam angreifen: Sobald {0} die Karte dort betreten hat, kannst du mit deinen Leuten nachkommen.</MpColonyCondition>
   <MpColonyConditionInspect>Wirkt im Umkreis von {0} Feldern. Du kannst dazukommen, sobald {1} die Karte hier betreten hat.</MpColonyConditionInspect>
+  <MpColonyServerOutdated>Der Server ist veraltet. Falls noch ein alter RWMP-Client läuft, beende ihn und starte den neuen.</MpColonyServerOutdated>
+  <MpColonyModOutdated>Deine Mod ist veraltet. Installiere die aus dem neuesten Release.</MpColonyModOutdated>
 </LanguageData>

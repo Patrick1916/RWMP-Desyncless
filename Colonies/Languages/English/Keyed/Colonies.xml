@@ -55,4 +55,6 @@
   <MpColonyConditionLabel>{0} nearby</MpColonyConditionLabel>
   <MpColonyCondition>Something in {0}'s world also affects your colony: {1} ({2}).\n\n{0} has the quest for it. The effect ends when the place is destroyed. You can attack it together: once {0} has entered the map there, your people can follow.</MpColonyCondition>
   <MpColonyConditionInspect>Affects everything within {0} tiles. You can join once {1} has entered the map here.</MpColonyConditionInspect>
+  <MpColonyServerOutdated>The server is outdated. If an old RWMP client is still running, quit it and start the new one.</MpColonyServerOutdated>
+  <MpColonyModOutdated>Your mod is outdated. Install the one from the newest release.</MpColonyModOutdated>
 </LanguageData>

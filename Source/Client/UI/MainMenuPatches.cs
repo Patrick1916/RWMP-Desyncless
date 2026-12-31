@@ -20,6 +20,16 @@ namespace Multiplayer.Client
         static void Postfix() => drawing = false;
     }
 
+    [HarmonyPatch(typeof(MainMenuDrawer), nameof(MainMenuDrawer.MainMenuOnGUI))]
+    static class MainMenuVersion
+    {
+        static void Postfix()
+        {
+            using (MpStyle.Set(GameFont.Small).Set(TextAnchor.LowerLeft))
+                Widgets.Label(new Rect(10f, Verse.UI.screenHeight - 40f, 600f, 30f), $"Multiplayer [Desyncless] {MpVersion.Version}");
+        }
+    }
+
     [HarmonyPatch(typeof(MainMenuDrawer), nameof(MainMenuDrawer.DoMainMenuControls))]
     public static class MainMenu_AddHeight
     {
@@ -38,7 +48,7 @@ namespace Multiplayer.Client
                 int newColony = optList.FindIndex(opt => opt.label == "NewColony".Translate());
                 if (newColony != -1)
                 {
-                    var version = $"Multiplayer v{MpVersion.Version}";
+                    var version = $"Multiplayer [Desyncless] {MpVersion.Version}";
                     var tooltip = $"{version}\n" + "MpMultiplayerButtonTooltip".Translate();
                     optList.Insert(newColony + 1, new ListableOptionWithMarker("MpMultiplayerButton".Translate(),
                         tooltip,

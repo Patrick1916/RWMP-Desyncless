@@ -12,7 +12,16 @@ namespace Multiplayer.Common
             .GetCustomAttributes<AssemblyMetadataAttribute>()
             .FirstOrDefault(attr => attr.Key == "GitHash")?.Value;
 
-        public static readonly string Version = SimpleVersion + (GitHash != null ? $"+{GitHash}" : "");
+        /// The same for the mod and the client if they contain the same code
+        public static readonly string BuildVersion = SimpleVersion + (GitHash != null ? $"+{GitHash}" : "");
+
+        /// Name of our release, like v0.2.9-test11. Null when built locally.
+        public static readonly string? Release = Assembly.GetExecutingAssembly()
+            .GetCustomAttributes<AssemblyMetadataAttribute>()
+            .FirstOrDefault(attr => attr.Key == "Release")?.Value;
+
+        /// What users see
+        public static readonly string Version = Release != null ? $"{Release} ({BuildVersion})" : BuildVersion;
 
         public static readonly string? GitDescription = Assembly.GetExecutingAssembly()
             .GetCustomAttributes<AssemblyMetadataAttribute>()

@@ -82,7 +82,7 @@ namespace Multiplayer.Client
         private static async Task UpdateModCompatibilityDb()
         {
             var client = new RestClient("https://bot.rimworldmultiplayer.com/");
-            client.AddDefaultHeader("X-Multiplayer-Version", MpVersion.Version);
+            client.AddDefaultHeader("X-Multiplayer-Version", MpVersion.BuildVersion);
             string? requestId = null;
             try
             {
