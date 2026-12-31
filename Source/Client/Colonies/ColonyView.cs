@@ -476,6 +476,13 @@ public static class ColonyView
         if (previous != null)
             Remove(thing.thingIDNumber);
 
+        // Just got out, the update of what they were in comes later
+        if (thing is Pawn)
+            foreach (var transporter in Map.listerThings.ThingsInGroup(ThingRequestGroup.Transporter))
+                if (transporter.TryGetComp<CompTransporter>()?.innerContainer is { } inside)
+                    foreach (var copy in inside.Where(t => t.thingIDNumber == thing.thingIDNumber).ToList())
+                        inside.Remove(copy);
+
         GenSpawn.Spawn(thing, thing.Position, Map, thing.Rotation, WipeMode.Vanish, respawningAfterLoad: true);
         things[thing.thingIDNumber] = thing;
 
@@ -759,6 +766,15 @@ static class ViewedPawnActivity
 [HarmonyPatch(typeof(Log), nameof(Log.Error), typeof(string))]
 static class ExpectMissingReferences
 {
+    [HarmonyPatch(typeof(Log), nameof(Log.Warning), typeof(string))]
+    static class Warnings
+    {
+        // Also about what gets replaced by a default afterwards, like the ideoligion
+        static bool Prefix() =>
+            Scribe.mode is not (LoadSaveMode.ResolvingCrossRefs or LoadSaveMode.PostLoadInit) ||
+            !ColonyView.Applying && !ColonyVisits.LoadingForeign;
+    }
+
     static bool Prefix() =>
         Scribe.mode != LoadSaveMode.ResolvingCrossRefs || !ColonyView.Applying && !ColonyVisits.LoadingForeign;
 }

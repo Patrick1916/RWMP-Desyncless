@@ -140,6 +140,7 @@ public static class ColonyViewHost
             Scribe_Deep.Look(ref map, "li");
             ColonyViewExtras.Write(map.listerThings.AllThings);
             Scribe.ExitNode();
+            Scribe.saver.loadIDsErrorsChecker.Clear();
 
             // Everything travels as a part of the map
             var root = ScribeUtil.FinishWritingToDoc().DocumentElement!;
@@ -251,6 +252,15 @@ public static class ColonyViewHost
 
         if (thing is ThingWithComps withComps)
         {
+            // Shuttles and transport pods: without this, whoever gets out would also stay inside for the viewer
+            foreach (var comp in withComps.AllComps)
+                if (comp is IThingHolder compHolder && compHolder.GetDirectlyHeldThings() is { } inside)
+                {
+                    signature = Gen.HashCombineInt(signature, inside.TotalStackCount);
+                    foreach (var pawn in inside.OfType<Pawn>())
+                        signature = Gen.HashCombineInt(signature, pawn.thingIDNumber);
+                }
+
             if (withComps.GetComp<CompPowerTrader>() is { } power)
                 signature = Gen.HashCombineInt(signature, power.PowerOn ? 1 : 2);
             if (withComps.GetComp<CompRottable>() is { } rottable)

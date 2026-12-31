@@ -42,6 +42,8 @@ namespace Multiplayer.Client
 
         public static byte[] FinishWriting()
         {
+            // A single object always refers to things which aren't saved with it
+            Scribe.saver.loadIDsErrorsChecker.Clear();
             Scribe.saver.FinalizeSaving();
 
             byte[] arr = writingStream.ToArray();

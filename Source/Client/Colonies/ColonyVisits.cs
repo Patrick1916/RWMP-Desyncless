@@ -76,6 +76,7 @@ public static class ColonyVisits
         foreach (var pawn in pawns)
         {
             // The receiver has them now
+            ColonyShuttleTravel.Forget([pawn]);
             pawn.inventory?.innerContainer.ClearAndDestroyContents();
             pawn.equipment?.DestroyAllEquipment();
             pawn.apparel?.DestroyAll();
@@ -157,7 +158,7 @@ public static class ColonyVisits
     /// Compressed xml, without what only makes sense in the world the thing is from
     private static byte[] WriteForTravel(Thing thing)
     {
-        var doc = ScribeUtil.LoadDocument(ScribeUtil.WriteExposable(thing));
+        var doc = ScribeUtil.LoadDocument(ScribeUtil.WriteExposable(thing, beforeElement: () => ColonyShuttleTravel.Write(thing)));
         var node = doc.DocumentElement!["root"]!;
 
         if (thing is Pawn)
@@ -175,15 +176,30 @@ public static class ColonyVisits
                 memory.ParentNode!.RemoveChild(memory);
         }
 
+        // Policies are different ones everywhere, the default is used instead
+        foreach (var reference in node.SelectNodes(".//*[not(*)]")!.Cast<XmlNode>().ToList())
+            if (IsPolicy(reference.InnerText))
+                reference.InnerText = "null";
+
         return GZipStream.CompressBuffer(ScribeUtil.XmlToByteArray(doc.DocumentElement));
     }
+
+    private static bool IsPolicy(string loadId) =>
+        loadId.StartsWith("ApparelPolicy_") || loadId.StartsWith("DrugPolicy_") ||
+        loadId.StartsWith("FoodPolicy_") || loadId.StartsWith("ReadingPolicy_");
 
     private static Thing Read(byte[] data)
     {
         LoadingForeign = true;
         try
         {
-            var thing = ScribeUtil.ReadExposable<Thing>(GZipStream.UncompressBuffer(data));
+            var doc = ScribeUtil.LoadDocument(GZipStream.UncompressBuffer(data));
+            ColonyShuttleTravel.AssignNewIds(doc);
+
+            List<TransportShip> ships = null;
+            var thing = ScribeUtil.ReadExposable<Thing>(ScribeUtil.XmlToByteArray(doc.DocumentElement),
+                _ => ships = ColonyShuttleTravel.Read());
+            ColonyShuttleTravel.Register(ships);
             if (thing != null)
                 thing.mapIndexOrState = -1;
             return thing;
@@ -358,6 +374,7 @@ public static class ColonyVisits
         }
 
         SendHome(data, visitors, map.Tile, $"{Find.TickManager.TicksGame}:{things[0].thingIDNumber}");
+        ColonyShuttleTravel.Forget(things);
 
         foreach (var thing in things)
         {
@@ -526,7 +543,7 @@ public static class ColonyVisits
         var node = doc.DocumentElement!["root"]!;
         var ownNode = ScribeUtil.LoadDocument(ScribeUtil.WriteExposable(pawn)).DocumentElement!["root"]!;
 
-        foreach (var path in new[] { "social", "ideo", "ownership", "needs/needs/li/thoughts" })
+        foreach (var path in new[] { "social", "ideo", "ownership", "needs/needs/li/thoughts", "outfits", "drugs", "foodRestriction", "reading" })
             if (node.SelectSingleNode(path) is { } changed && ownNode.SelectSingleNode(path) is { } own)
                 changed.ParentNode!.ReplaceChild(doc.ImportNode(own, true), changed);
 
@@ -534,6 +551,8 @@ public static class ColonyVisits
         var temporary = Find.WorldPawns.AllPawnsAliveOrDead
             .Where(p => !refs.allObjectsByLoadID.ContainsKey(p.GetUniqueLoadID()))
             .ToList();
+
+        ColonyShuttleTravel.AssignNewIds(doc);
 
         LoadingForeign = true;
         try
@@ -545,6 +564,8 @@ public static class ColonyVisits
             ScribeUtil.InitFromXmlDoc(doc);
             ScribeUtil.SupplyCrossRefs();
 
+            var ships = ColonyShuttleTravel.Read();
+
             var loader = Scribe.loader;
             loader.curXmlParent = node;
             loader.curParent = pawn;
@@ -555,6 +576,7 @@ public static class ColonyVisits
             loader.initer.RegisterForPostLoadInit(pawn);
 
             ScribeUtil.FinalizeLoading();
+            ColonyShuttleTravel.Register(ships);
         }
         catch (Exception e)
         {
