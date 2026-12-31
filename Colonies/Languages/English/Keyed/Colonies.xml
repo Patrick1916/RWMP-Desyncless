@@ -57,4 +57,6 @@
   <MpColonyConditionInspect>Affects everything within {0} tiles. You can join once {1} has entered the map here.</MpColonyConditionInspect>
   <MpColonyServerOutdated>The server is outdated. If an old RWMP client is still running, quit it and start the new one.</MpColonyServerOutdated>
   <MpColonyModOutdated>Your mod is outdated. Install the one from the newest release.</MpColonyModOutdated>
+  <MpColonyChooseLanding>Choose where to land. The shuttle can be turned with the keys for rotating buildings.</MpColonyChooseLanding>
+  <MpColonyViewReadOnly>This is only a view of the other player's map. That can't be done here, only its owner can do it.</MpColonyViewReadOnly>
 </LanguageData>

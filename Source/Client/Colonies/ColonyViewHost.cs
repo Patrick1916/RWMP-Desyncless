@@ -282,7 +282,8 @@ public static class ColonyViewHost
         Add(pawn.carryTracker?.CarriedThing?.thingIDNumber ?? 0);
         Add(pawn.inventory?.innerContainer.TotalStackCount ?? 0);
         Add(pawn.ageTracker?.CurLifeStageIndex ?? 0);
-        Add(pawn.health.hediffSet.hediffs.Count);
+        foreach (var hediff in pawn.health.hediffSet.hediffs)
+            Add(hediff.loadID);
         Add((int)(pawn.health.summaryHealth.SummaryHealthPercent * 20f));
 
         if (pawn.apparel != null)
@@ -310,10 +311,16 @@ public static class ColonyViewHost
                     signature = sent.signature;
 
                 // Every pawn's activity about once per second
-                if (!watch.activities.TryGetValue(id, out var activity) || (id + (int)(now / PawnInterval)) % 10 == 0)
-                    activity = watch.activities[id] = pawn.GetJobReport() ?? "";
+                var known = watch.activities.TryGetValue(id, out var previous);
+                if (!known || (id + (int)(now / PawnInterval)) % 10 == 0)
+                {
+                    var activity = pawn.GetJobReport() ?? "";
+                    if (activity != previous)
+                        watch.delta.activities.Add(new ViewedActivity(id, activity));
+                    watch.activities[id] = activity;
+                }
 
-                var state = StateOf(pawn, activity);
+                var state = StateOf(pawn);
                 var change = watch.pawns.See(id, state, signature);
 
                 if (change == ViewTracker<ViewedPawn>.Change.Replace)
@@ -339,8 +346,11 @@ public static class ColonyViewHost
         }
     }
 
-    private static ViewedPawn StateOf(Pawn pawn, string activity)
+    private static ViewedPawn StateOf(Pawn pawn)
     {
+        // Between two cells while walking
+        var offset = pawn.Drawer.tweener.TweenedPosRoot() - pawn.Position.ToVector3Shifted();
+
         var state = new ViewedPawn
         {
             id = pawn.thingIDNumber,
@@ -349,10 +359,15 @@ public static class ColonyViewHost
             rotation = pawn.Rotation.AsByte,
             drafted = pawn.Drafted,
             posture = (byte)(pawn.jobs?.posture ?? PawnPosture.Standing),
-            activity = activity
+            offsetX = (short)Mathf.Clamp(Mathf.RoundToInt(offset.x * ViewedPawn.OffsetScale), -1000, 1000),
+            offsetZ = (short)Mathf.Clamp(Mathf.RoundToInt(offset.z * ViewedPawn.OffsetScale), -1000, 1000),
+            downed = pawn.Downed,
+            weaponInHand = pawn.equipment?.Primary != null && pawn.CurJob?.def.neverShowWeapon != true &&
+                           PawnRenderUtility.CarryWeaponOpenly(pawn)
         };
 
-        if (pawn.stances?.curStance is Stance_Busy { focusTarg.IsValid: true } stance)
+        if (pawn.stances?.curStance is Stance_Busy { focusTarg.IsValid: true, neverAimWeapon: false } stance &&
+            pawn.CurJob?.def.neverShowWeapon != true)
         {
             state.aiming = true;
             state.aimX = (short)stance.focusTarg.Cell.x;
@@ -394,11 +409,14 @@ public static class ColonyViewHost
         var timeSpeed = map.AsyncTime().Paused ? TimeSpeed.Paused : map.AsyncTime().DesiredTimeSpeed;
 
         var empty = delta.removed.Count + delta.added.Count + delta.changed.Count + delta.pawns.Count +
-            delta.terrain.Count + delta.roofs.Count + delta.unfogged.Count + delta.shots.Count == 0;
+            delta.terrain.Count + delta.roofs.Count + delta.unfogged.Count + delta.shots.Count +
+            delta.activities.Count + delta.strikes.Count == 0;
         if (empty && (int)timeSpeed == watch.lastTimeSpeed && now < watch.nextTimeAt) return;
 
         delta.mapTicks = map.AsyncTime().mapTicks;
         delta.timeSpeed = (byte)timeSpeed;
+        delta.ownerMs = (int)(Time.realtimeSinceStartupAsDouble * 1000);
+        delta.ownerFps = (byte)Mathf.Clamp(Mathf.RoundToInt(1f / Math.Max(Time.smoothDeltaTime, 0.001f)), 0, 255);
         delta.weather = map.weatherManager.curWeather?.defName ?? "";
 
         Send(settlementId, ColonyViewKind.Delta, GZipStream.CompressBuffer(delta.Serialize()));
@@ -410,6 +428,15 @@ public static class ColonyViewHost
 
     private static void Send(int settlementId, ColonyViewKind kind, byte[] data) =>
         Multiplayer.Client.SendFragmented(new ClientColonyViewPacket(settlementId, kind, data).Serialize());
+
+    public static void OnStrike(Pawn pawn, bool hit, float angle)
+    {
+        if (watched.Count == 0 || TickPatch.Simulating || ColonyView.Applying || pawn is not { Spawned: true } ||
+            !watched.TryGetValue(ColonySync.SharedIdOf(pawn.Map), out var watch) || watch.needsMap)
+            return;
+
+        watch.delta.strikes.Add(new ViewedStrike(pawn.thingIDNumber, hit, (short)Mathf.RoundToInt(angle)));
+    }
 
     public static void OnShot(Projectile projectile)
     {
@@ -435,4 +462,21 @@ public static class ColonyViewHost
 static class ColonyViewShots
 {
     static void Postfix(Projectile __instance) => ColonyViewHost.OnShot(__instance);
+}
+
+[HarmonyPatch(typeof(Pawn_DrawTracker), nameof(Pawn_DrawTracker.Notify_MeleeAttackOn))]
+static class ColonyViewMeleeAttacks
+{
+    static void Postfix(Pawn_DrawTracker __instance, Thing __0)
+    {
+        if (__0 != null)
+            ColonyViewHost.OnStrike(__instance.pawn, false, (__0.Position - __instance.pawn.Position).AngleFlat);
+    }
+}
+
+[HarmonyPatch(typeof(Pawn_DrawTracker), nameof(Pawn_DrawTracker.Notify_DamageApplied))]
+static class ColonyViewHits
+{
+    static void Postfix(Pawn_DrawTracker __instance, DamageInfo dinfo) =>
+        ColonyViewHost.OnStrike(__instance.pawn, true, dinfo.Angle);
 }

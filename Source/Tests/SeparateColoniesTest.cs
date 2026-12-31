@@ -732,7 +732,8 @@ public class SeparateColoniesTest
         {
             mapTicks = 5, timeSpeed = 2, weather = "Rain", removed = [1, 2], unfogged = [3], added = [[4, 5], [6]],
             changed = [new ViewedThing { id = 7, x = 8, z = 9, stackCount = 10, hitPoints = -1, extra = 255 }],
-            pawns = [new ViewedPawn { id = 11, x = 12, drafted = true, aiming = true, aimX = 13, activity = "Hauling" }],
+            pawns = [new ViewedPawn { id = 11, x = 12, drafted = true, aiming = true, aimX = 13, offsetX = -50, downed = true, weaponInHand = true }],
+            ownerMs = 16, ownerFps = 60, activities = [new ViewedActivity(11, "Hauling")], strikes = [new ViewedStrike(11, true, 270)],
             terrain = [new ViewedCell(14, "Soil")], roofs = [new ViewedCell(15, "")],
             shots = [new ViewedShot { projectile = "Bullet", fromX = 1.5f, toZ = 2.5f, seconds = .5f }]
         };
@@ -747,6 +748,51 @@ public class SeparateColoniesTest
         Assert.That(read.terrain, Is.EqualTo(delta.terrain));
         Assert.That(read.roofs, Is.EqualTo(delta.roofs));
         Assert.That(read.shots, Is.EqualTo(delta.shots));
+        Assert.That(read.activities, Is.EqualTo(delta.activities));
+        Assert.That(read.strikes, Is.EqualTo(delta.strikes));
+        Assert.That((read.ownerMs, read.ownerFps), Is.EqualTo((16, (byte)60)));
+    }
+
+    [Test]
+    public void ViewedPawnsMoveEvenlyDespiteUnevenUpdates()
+    {
+        var clock = new ViewClock();
+        var motion = new ViewedMotion();
+        var random = new Random(1);
+
+        // Two cells per second, reported ten times per second and up to 80 ms late
+        var arrivals = Enumerable.Range(0, 100).Select(i => (owner: i * 0.1, at: i * 0.1 + 50 + random.NextDouble() * 0.08)).ToList();
+        var next = 0;
+        float? previous = null;
+
+        for (var now = 50.0; now < 59; now += 1 / 60.0)
+        {
+            for (; next < arrivals.Count && arrivals[next].at <= now; next++)
+            {
+                clock.OnUpdate(arrivals[next].owner, arrivals[next].at);
+                motion.Add(new((float)arrivals[next].owner, (float)arrivals[next].owner * 2, 0, 1), clock.MaxGap);
+            }
+
+            if (next == 0) continue;
+            var x = motion.At(clock.TimeToShow(now)).x;
+            if (previous is { } p && now > 52)
+                Assert.That(x - p, Is.InRange(0.02f, 0.05f), $"at {now}");
+            previous = x;
+        }
+    }
+
+    [Test]
+    public void ViewedPawnsStandStillUntilTheyMove()
+    {
+        var motion = new ViewedMotion();
+        motion.Add(new(0, 1, 1, 0), 0.25);
+        motion.Add(new(10, 1.5f, 1, 2), 0.25);
+        motion.Add(new(10.1, 80, 1, 2), 0.25);
+
+        Assert.That(motion.At(9).x, Is.EqualTo(1));
+        Assert.That(motion.At(9.95).x, Is.EqualTo(1.25f).Within(0.01f));
+        Assert.That(motion.At(10.05).x, Is.EqualTo(1.5f));
+        Assert.That(motion.At(11).x, Is.EqualTo(80));
     }
 
     [Test]

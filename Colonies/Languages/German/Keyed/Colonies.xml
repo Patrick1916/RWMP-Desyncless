@@ -57,4 +57,6 @@
   <MpColonyConditionInspect>Wirkt im Umkreis von {0} Feldern. Du kannst dazukommen, sobald {1} die Karte hier betreten hat.</MpColonyConditionInspect>
   <MpColonyServerOutdated>Der Server ist veraltet. Falls noch ein alter RWMP-Client läuft, beende ihn und starte den neuen.</MpColonyServerOutdated>
   <MpColonyModOutdated>Deine Mod ist veraltet. Installiere die aus dem neuesten Release.</MpColonyModOutdated>
+  <MpColonyChooseLanding>Wähle den Landeplatz. Das Shuttle lässt sich mit den Tasten zum Drehen von Gebäuden drehen.</MpColonyChooseLanding>
+  <MpColonyViewReadOnly>Das ist nur eine Ansicht der Karte des anderen. Das geht hier nicht, nur ihr Besitzer kann es tun.</MpColonyViewReadOnly>
 </LanguageData>

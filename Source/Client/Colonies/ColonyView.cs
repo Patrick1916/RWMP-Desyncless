@@ -39,11 +39,24 @@ public static class ColonyView
     private static readonly List<ColonyViewDelta> pending = [];
     private static readonly Dictionary<int, Thing> things = new();
     private static readonly Dictionary<int, string> activities = new();
+    private static readonly Dictionary<int, ViewedPawn> pawnStates = new();
+    private static readonly Dictionary<int, ViewedMotion> motions = new();
+    private static readonly Dictionary<int, Vector3> positions = new();
+    private static ViewClock clock = new();
+    private static float lastDeltaAt;
+    private static Action onReady;
+
     private static readonly List<(ViewedShot shot, float startedAt)> shots = [];
 
     public static bool IsView(Map map) => map != null && map == Map;
 
     public static bool IsViewId(int mapId) => Map != null && Map.uniqueID == mapId;
+
+    public static ViewedPawn? StateOf(Pawn pawn) =>
+        pawnStates.TryGetValue(pawn.thingIDNumber, out var state) ? state : null;
+
+    public static bool TryGetPosition(Pawn pawn, out Vector3 position) =>
+        positions.TryGetValue(pawn.thingIDNumber, out position);
 
     public static string ActivityOf(Pawn pawn) => activities.GetValueOrDefault(pawn.thingIDNumber);
 
@@ -51,15 +64,18 @@ public static class ColonyView
         Find.WorldObjects.AllWorldObjects.OfType<MapParent>()
             .FirstOrDefault(s => s.ID == settlementId && ColonySync.IsForeign(s.Faction));
 
-    public static void Open(MapParent settlement)
+    /// <param name="ready">Called once the map is shown, not if that fails</param>
+    public static void Open(MapParent settlement, Action ready = null)
     {
         if (Map != null && settlementId == settlement.ID)
         {
             Show(null);
+            ready?.Invoke();
             return;
         }
 
         Close();
+        onReady = ready;
         settlementId = settlement.ID;
         loading = true;
         Multiplayer.Client.Send(new ClientColonyWatchPacket(settlementId, true));
@@ -82,7 +98,10 @@ public static class ColonyView
                 break;
 
             case ColonyViewKind.Delta:
-                pending.Add(ColonyViewDelta.Deserialize(GZipStream.UncompressBuffer(packet.data)));
+                var delta = ColonyViewDelta.Deserialize(GZipStream.UncompressBuffer(packet.data));
+                clock.OnUpdate(delta.ownerMs / 1000.0, Time.realtimeSinceStartupAsDouble);
+                pending.Add(delta);
+                CountUpdate(packet.data.Length, delta.ownerFps);
                 break;
 
             case ColonyViewKind.OwnerLeft:
@@ -133,6 +152,9 @@ public static class ColonyView
         game = Current.Game;
         live = isLive;
 
+        lastDeltaTicks = map.AsyncTime().mapTicks;
+        lastDeltaAt = Time.realtimeSinceStartup;
+
         things.Clear();
         foreach (var thing in map.listerThings.AllThings)
             things[thing.thingIDNumber] = thing;
@@ -153,6 +175,10 @@ public static class ColonyView
             }
 
             Show(camera);
+
+            var ready = onReady;
+            onReady = null;
+            ready?.Invoke();
         });
     }
 
@@ -393,13 +419,70 @@ public static class ColonyView
             }
         }
 
+        Animate();
         DrawShots();
+    }
+
+    private static int updates, updateBytes;
+    private static float countingSince;
+
+    /// Tells from a log whether a view that isn't smooth is due to the connection or to the owner's frame rate
+    private static void CountUpdate(int bytes, int ownerFps)
+    {
+        updates++;
+        updateBytes += bytes;
+
+        var elapsed = Time.realtimeSinceStartup - countingSince;
+        if (elapsed < 60f) return;
+
+        if (elapsed < 120f)
+            Log.Message($"Multiplayer: view of another colony: {updates / elapsed:0.0} updates/s, " +
+                        $"{updateBytes / elapsed / 1024f:0.0} KB/s, shown {clock.Delay:0.00} s late, owner has {ownerFps} fps");
+
+        updates = updateBytes = 0;
+        countingSince = Time.realtimeSinceStartup;
+    }
+
+    /// Everything that happens between the updates
+    private static void Animate()
+    {
+        var time = Map.AsyncTime();
+        var rate = time.ActualRateMultiplier(time.DesiredTimeSpeed);
+        time.mapTicks = lastDeltaTicks + (int)(Mathf.Min(Time.realtimeSinceStartup - lastDeltaAt, 1.5f) * 60f * rate);
+
+        var moment = clock.TimeToShow(Time.realtimeSinceStartupAsDouble);
+        var visualTicks = Mathf.Clamp(Mathf.RoundToInt(Time.deltaTime * 60f), 1, 60);
+
+        foreach (var (id, motion) in motions)
+        {
+            if (!things.TryGetValue(id, out var thing) || thing is not Pawn { Spawned: true } pawn) continue;
+
+            var sample = motion.At(moment);
+            positions[id] = new Vector3(sample.x, pawn.def.Altitude, sample.z);
+            if (pawn.rotationInt.AsByte != sample.rotation)
+                pawn.rotationInt = new Rot4(sample.rotation);
+
+            pawn.Drawer.jitterer.ProcessPostTickVisuals(visualTicks);
+        }
+    }
+
+    private static int lastDeltaTicks;
+
+    private static void Strike(ViewedStrike strike)
+    {
+        if (!things.TryGetValue(strike.id, out var thing) || thing is not Pawn { Spawned: true } pawn) return;
+
+        // As the game does it
+        pawn.Drawer.jitterer.AddOffset(strike.hit ? 0.17f : 0.5f, strike.angle);
+        if (strike.hit)
+            pawn.Drawer.renderer.flasher.lastDamageTick = Map.AsyncTime().mapTicks;
     }
 
     private static void Apply(ColonyViewDelta delta)
     {
         var time = Map.AsyncTime();
-        time.mapTicks = delta.mapTicks;
+        time.mapTicks = lastDeltaTicks = delta.mapTicks;
+        lastDeltaAt = Time.realtimeSinceStartup;
         time.DesiredTimeSpeed = (TimeSpeed)delta.timeSpeed;
 
         if (DefDatabase<WeatherDef>.GetNamedSilentFail(delta.weather) is { } weather && Map.weatherManager.curWeather != weather)
@@ -421,7 +504,11 @@ public static class ColonyView
         foreach (var info in delta.changed)
             Try(() => Change(info));
         foreach (var info in delta.pawns)
-            Try(() => ChangePawn(info));
+            Try(() => ChangePawn(info, delta.ownerMs / 1000.0));
+        foreach (var activity in delta.activities)
+            activities[activity.id] = activity.text;
+        foreach (var strike in delta.strikes)
+            Try(() => Strike(strike));
         foreach (var index in delta.unfogged)
             Try(() => Map.fogGrid.UnfogWorker(Map.cellIndices.IndexToCell(index)));
 
@@ -448,9 +535,16 @@ public static class ColonyView
             Map.terrainGrid.SetTerrain(Map.cellIndices.IndexToCell(cell.index), terrain);
     }
 
-    private static void Remove(int id)
+    private static void Remove(int id, bool replaced = false)
     {
-        activities.Remove(id);
+        if (!replaced)
+        {
+            activities.Remove(id);
+            pawnStates.Remove(id);
+            motions.Remove(id);
+            positions.Remove(id);
+        }
+
         if (!things.TryGetValue(id, out var thing)) return;
         things.Remove(id);
         if (!thing.Spawned) return;
@@ -470,11 +564,9 @@ public static class ColonyView
 
         things.TryGetValue(thing.thingIDNumber, out var previous);
         var wasSelected = previous != null && Find.Selector.IsSelected(previous);
-        var tweenedPos = (previous as Pawn)?.drawer?.tweener.tweenedPos;
-        var activity = activities.GetValueOrDefault(thing.thingIDNumber);
 
         if (previous != null)
-            Remove(thing.thingIDNumber);
+            Remove(thing.thingIDNumber, replaced: true);
 
         // Just got out, the update of what they were in comes later
         if (thing is Pawn)
@@ -489,15 +581,6 @@ public static class ColonyView
         if (thing is Pawn pawn)
         {
             FixIdeo(pawn);
-
-            if (activity != null)
-                activities[pawn.thingIDNumber] = activity;
-
-            if (tweenedPos is { } pos)
-            {
-                pawn.drawer.tweener.tweenedPos = pos;
-                pawn.drawer.tweener.lastDrawFrame = Time.frameCount;
-            }
         }
 
         if (wasSelected)
@@ -530,14 +613,25 @@ public static class ColonyView
         thing.DirtyMapMesh(Map);
     }
 
-    private static void ChangePawn(ViewedPawn info)
+    private static void ChangePawn(ViewedPawn info, double time)
     {
+        pawnStates[info.id] = info;
+        if (!motions.TryGetValue(info.id, out var motion))
+            motion = motions[info.id] = new ViewedMotion();
+        motion.Add(new ViewedMotion.Sample(time,
+            info.x + 0.5f + info.offsetX / ViewedPawn.OffsetScale,
+            info.z + 0.5f + info.offsetZ / ViewedPawn.OffsetScale,
+            info.rotation), clock.MaxGap);
+
         if (!things.TryGetValue(info.id, out var thing) || thing is not Pawn { Spawned: true } pawn) return;
 
         var cell = new IntVec3(info.x, 0, info.z);
         if (pawn.Position != cell)
             pawn.Position = cell;
-        pawn.Rotation = new Rot4(info.rotation);
+
+        // The owner decides, whatever our own rules or mods make of the pawn's condition
+        if (!pawn.Dead && pawn.Downed != info.downed)
+            pawn.health.healthState = info.downed ? PawnHealthState.Down : PawnHealthState.Mobile;
 
         if (pawn.drafter != null)
             pawn.drafter.draftedInt = info.drafted;
@@ -548,8 +642,6 @@ public static class ColonyView
             pawn.stances.curStance = info.aiming
                 ? new Stance_Cooldown(60, new IntVec3(info.aimX, 0, info.aimZ), pawn.equipment?.PrimaryEq?.PrimaryVerb) { stanceTracker = pawn.stances }
                 : new Stance_Mobile { stanceTracker = pawn.stances };
-
-        activities[info.id] = info.activity;
     }
 
     private static void DrawShots()
@@ -587,16 +679,27 @@ public static class ColonyView
         Forget();
     }
 
+    private static void ClearState()
+    {
+        activities.Clear();
+        shots.Clear();
+        pawnStates.Clear();
+        motions.Clear();
+        positions.Clear();
+        clock = new ViewClock();
+        lastDeltaAt = Time.realtimeSinceStartup;
+    }
+
     private static void Forget()
     {
         Map = null;
         game = null;
         settlementId = -1;
         live = loading = hidden = false;
+        onReady = null;
         pending.Clear();
         things.Clear();
-        activities.Clear();
-        shots.Clear();
+        ClearState();
     }
 
     private static void RemoveMap()
@@ -613,8 +716,7 @@ public static class ColonyView
             Discard(map);
 
         things.Clear();
-        activities.Clear();
-        shots.Clear();
+        ClearState();
     }
 
     /// Doesn't go through the game's way of removing maps, which would add the other player's pawns to our world

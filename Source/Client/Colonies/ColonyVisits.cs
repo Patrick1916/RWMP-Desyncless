@@ -35,6 +35,9 @@ public static class ColonyVisits
     private const int MaxBatchSize = 55_000;
     private const float ShuttleBoardingRadius = 15f;
 
+    /// Set if the visitors chose where to land. Earlier versions didn't write it.
+    private const int CellFlag = 0x80;
+
     private static List<Pawn> Away => Multiplayer.WorldComp.awayPawns;
 
     /// References to things which only exist at the other player's can't be resolved, and that's fine
@@ -43,7 +46,7 @@ public static class ColonyVisits
     #region Leaving home
 
     [SyncMethod]
-    public static void Enter(Caravan caravan, WorldObject target, int arrival)
+    public static void Enter(Caravan caravan, WorldObject target, int arrival, int cellX, int cellZ, int rotation)
     {
         if (caravan is not { Destroyed: false } || target is not MapParent || !ColonySync.IsForeign(target.Faction) ||
             caravan.Tile != target.Tile)
@@ -95,7 +98,13 @@ public static class ColonyVisits
             writer.WriteInt32(target.ID);
             writer.WriteInt32(target.Tile.tileId);
             writer.WriteInt32(target.Tile.layerId);
-            writer.WriteByte((byte)arrival);
+            writer.WriteByte((byte)(arrival | (cellX >= 0 ? CellFlag : 0)));
+            if (cellX >= 0)
+            {
+                writer.WriteInt32(cellX);
+                writer.WriteInt32(cellZ);
+                writer.WriteInt32(rotation);
+            }
             writer.WriteInt32(batch);
         });
 
@@ -224,7 +233,16 @@ public static class ColonyVisits
     {
         var targetId = reader.ReadInt32();
         var tile = new PlanetTile(reader.ReadInt32(), reader.ReadInt32());
-        var arrival = (ColonyArrival)reader.ReadByte();
+        var arrivalData = reader.ReadByte();
+        var arrival = (ColonyArrival)(arrivalData & ~CellFlag);
+        var cell = IntVec3.Invalid;
+        Rot4? rotation = null;
+        if ((arrivalData & CellFlag) != 0)
+        {
+            cell = new IntVec3(reader.ReadInt32(), 0, reader.ReadInt32());
+            rotation = new Rot4(reader.ReadInt32());
+        }
+
         var batch = reader.ReadInt32();
         var items = ReadItems(reader);
 
@@ -262,11 +280,25 @@ public static class ColonyVisits
                 info.SetShuttle(shuttle);
                 foreach (var pawn in pawns)
                     info.innerContainer.TryAdd(pawn);
-                near = DropCellFinder.GetBestShuttleLandingSpot(map, visitors);
-                TransportersArrivalActionUtility.DropShuttle(info, map, near, null, visitors);
+
+                // Something could have been built there since it was chosen
+                if (cell.InBounds(map) &&
+                    RoyalTitlePermitWorker_CallShuttle.ShuttleCanLandHere(cell, map, shuttle.def, rotation).Accepted)
+                {
+                    near = cell;
+                }
+                else
+                {
+                    near = DropCellFinder.GetBestShuttleLandingSpot(map, visitors);
+                    rotation = null;
+                }
+
+                TransportersArrivalActionUtility.DropShuttle(info, map, near, rotation, visitors);
             }
             else if (arrival != ColonyArrival.Walk)
             {
+                if (cell.InBounds(map))
+                    near = cell;
                 if (!near.IsValid)
                     near = hostile
                         ? CaravanEnterMapUtility.FindNearEdgeCell(map, null)
@@ -348,12 +380,12 @@ public static class ColonyVisits
 
         var loaded = shuttle.TryGetComp<CompTransporter>()?.innerContainer;
         var cargo = loaded?.ToList() ?? [];
+        if (pawns.Count + cargo.OfType<Pawn>().Count() == 0) return;
+
         foreach (var thing in cargo)
             loaded.Remove(thing);
 
-        if (pawns.Count + cargo.OfType<Pawn>().Count() == 0) return;
-
-        shuttle.DeSpawn();
+        // Still spawned while it's written, otherwise its transport ship would contain a second copy of it
         SendHome(pawns.Concat(cargo).Append(shuttle).ToList(), visitors, map);
     }
 
@@ -506,10 +538,6 @@ public static class ColonyVisits
         var caravan = Find.WorldObjects.Caravans.FirstOrDefault(c => c.Faction == faction && c.Tile == tile);
         if (caravan == null && pawns.Count > 0)
         {
-            foreach (var pawn in pawns)
-                if (Find.WorldPawns.Contains(pawn))
-                    Find.WorldPawns.RemovePawn(pawn);
-
             caravan = CaravanMaker.MakeCaravan(pawns, faction, tile, true);
             Find.LetterStack.ReceiveLetter("MpColonyReturnedLabel".Translate(), "MpColonyReturned".Translate(),
                 LetterDefOf.NeutralEvent, new LookTargets(caravan));
@@ -523,6 +551,10 @@ public static class ColonyVisits
                     Find.WorldPawns.PassToWorld(pawn);
             }
         }
+
+        foreach (var pawn in pawns)
+            if (!pawn.Dead)
+                ColonyPawnSafety.KeepInWorld(pawn);
 
         if (caravan != null)
             foreach (var thing in things)
@@ -628,7 +660,7 @@ public static class ColonyVisits
             defaultLabel = (hostile ? "MpColonyAttackCommand" : "MpColonyVisitCommand").Translate(),
             defaultDesc = "MpColonyVisitCommandDesc".Translate(target.Faction.Name),
             icon = hostile ? Settlement.AttackCommand : MapParent.ShowMapCommand,
-            action = () => Enter(caravan, target, (int)ColonyArrival.Walk)
+            action = () => Enter(caravan, target, (int)ColonyArrival.Walk, -1, -1, 0)
         };
 
         if (!ColonySync.IsOnline(target.Faction))
@@ -649,7 +681,7 @@ public static class ColonyVisits
                 : TransportersArrivalAction_FormCaravan.CanFormCaravanAt(pods, target.Tile),
             () => new TransportersArrivalAction_VisitColony(target, shuttle),
             (hostile ? "MpColonyLandAttack" : "MpColonyLandVisit").Translate(target.Faction.Name),
-            launch,
+            (tile, action) => ColonyLanding.Choose(target, (TransportersArrivalAction_VisitColony)action, () => launch(tile, action)),
             target.Tile,
             null
         );
@@ -660,7 +692,9 @@ public static class ColonyVisits
 public class TransportersArrivalAction_VisitColony : TransportersArrivalAction_FormCaravan
 {
     private WorldObject target;
-    private bool shuttle;
+    public bool shuttle;
+    public IntVec3 cell = IntVec3.Invalid;
+    public Rot4 rotation = Rot4.North;
 
     public TransportersArrivalAction_VisitColony()
     {
@@ -686,7 +720,8 @@ public class TransportersArrivalAction_VisitColony : TransportersArrivalAction_F
             if (target is not { Destroyed: false } || caravan.Destroyed) return;
 
             if (ColonySync.IsOnline(target.Faction))
-                ColonyVisits.Enter(caravan, target, (int)(shuttle ? ColonyArrival.Shuttle : ColonyArrival.DropPods));
+                ColonyVisits.Enter(caravan, target, (int)(shuttle ? ColonyArrival.Shuttle : ColonyArrival.DropPods),
+                    cell.IsValid ? cell.x : -1, cell.z, rotation.AsInt);
             else
                 Messages.Message("MpColonyOffline".Translate(target.Faction.Name), caravan, MessageTypeDefOf.CautionInput, false);
         });
@@ -697,6 +732,8 @@ public class TransportersArrivalAction_VisitColony : TransportersArrivalAction_F
         base.ExposeData();
         Scribe_References.Look(ref target, "target");
         Scribe_Values.Look(ref shuttle, "shuttle");
+        Scribe_Values.Look(ref cell, "cell", IntVec3.Invalid);
+        Scribe_Values.Look(ref rotation, "rotation", Rot4.North);
     }
 }
 

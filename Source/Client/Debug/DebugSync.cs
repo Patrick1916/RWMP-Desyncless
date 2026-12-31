@@ -101,6 +101,15 @@ namespace Multiplayer.Client
             }
             finally
             {
+                // Healing doesn't always make the game check whether a pawn can stand up again
+                if (Colonies.ColonySync.Active && Multiplayer.MapContext is { } cmdMap && new IntVec3(cursorX, 0, cursorZ) is var cell && cell.InBounds(cmdMap))
+                    foreach (var thing in new List<Thing>(cell.GetThingList(cmdMap)))
+                    {
+                        if (thing is not Pawn { Dead: false } pawn) continue;
+                        pawn.health.hediffSet.DirtyCache();
+                        pawn.health.CheckForStateChange(null, null);
+                    }
+
                 if (TickPatch.currentExecutingCmdIssuedBySelf && DebugTools.curTool != null && DebugTools.curTool != state.tool)
                 {
                     var map = Multiplayer.MapContext;
