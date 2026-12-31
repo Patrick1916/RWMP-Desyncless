@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using HarmonyLib;
 using RimWorld;
 using RimWorld.Planet;
@@ -45,5 +47,23 @@ static class VisitorsLeaveBeforeMapIsAbandoned
     {
         if (ColonySync.Active && map != null && !ColonyView.IsView(map))
             ColonyVisits.SendEverybodyHome(map);
+    }
+}
+
+/// The cutscenes end in the interface, at a moment that replaying the commands after reconnecting doesn't reproduce.
+/// Commands given to the flying or landed ship could then come too early, so continue from a save made after it.
+[HarmonyPatch]
+static class SaveAfterGravshipCutscene
+{
+    static IEnumerable<MethodBase> TargetMethods()
+    {
+        yield return AccessTools.Method(typeof(WorldComponent_GravshipController), nameof(WorldComponent_GravshipController.TakeoffEnded));
+        yield return AccessTools.Method(typeof(WorldComponent_GravshipController), nameof(WorldComponent_GravshipController.LandingEnded));
+    }
+
+    static void Postfix()
+    {
+        if (ColonySync.Active && !TickPatch.Simulating && !Multiplayer.IsReplay)
+            LongEventHandler.QueueLongEvent(() => ColonySync.UploadSnapshot(), "MpSaving", false, null);
     }
 }

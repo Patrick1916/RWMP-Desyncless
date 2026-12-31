@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
 using HarmonyLib;
 using RimWorld;
 using RimWorld.Planet;
@@ -36,6 +39,10 @@ static class WorldTickOwnerContext
 
         return null;
     }
+
+    // With separate colonies, the only player who plays in this world. Null until they've founded their colony
+    public static Faction ColonyOwner() =>
+        Find.FactionManager.AllFactionsListForReading.FirstOrDefault(IsPlayerFaction);
 
     private static bool IsPlayerFaction(Faction faction) =>
         faction is { IsPlayer: true } && faction != Multiplayer.WorldComp.spectatorFaction &&
@@ -91,4 +98,38 @@ static class IdeoTick_FollowerContext
         if (__state)
             FactionExtensions.PopFaction();
     }
+}
+
+// Goodwill drifts back to its natural value and is capped by situations like ideology in the world tick, only for
+// Faction.OfPlayer. That was the spectator, so grudges against the player never faded.
+// With separate colonies there's exactly one player per world, so no timers per faction are needed.
+[HarmonyPatch]
+static class GoodwillTick_ColonyContext
+{
+    static IEnumerable<MethodBase> TargetMethods()
+    {
+        yield return AccessTools.Method(typeof(Faction), nameof(Faction.CheckReachNaturalGoodwill));
+        yield return AccessTools.Method(typeof(GoodwillSituationManager), nameof(GoodwillSituationManager.GoodwillManagerTick));
+    }
+
+    static void Prefix(object __instance, ref bool __state)
+    {
+        if (!Colonies.ColonySync.Active || !AsyncTime.AsyncWorldTimeComp.tickingWorld || __instance is Faction { IsPlayer: true })
+            return;
+
+        __state = WorldTickOwnerContext.TryPush(WorldTickOwnerContext.ColonyOwner());
+    }
+
+    static void Finalizer(bool __state)
+    {
+        if (__state)
+            FactionExtensions.PopFaction();
+    }
+}
+
+// The relation to another player is set by the players (see ColonySync), not by goodwill
+[HarmonyPatch(typeof(GoodwillSituationManager), nameof(GoodwillSituationManager.Recalculate), typeof(Faction), typeof(bool))]
+static class NoGoodwillSituationsBetweenPlayers
+{
+    static bool Prefix(Faction other) => !Colonies.ColonySync.Active || other is not { IsPlayer: true };
 }
