@@ -203,7 +203,7 @@ public static class ColonyView
                 Current.Game.maps.Add(map);
             });
 
-            map.loadedFullThings.RemoveAll(t => t == null || ColonyViewExtras.IsBroken(t));
+            map.loadedFullThings.RemoveAll(t => t is null or GravshipLandingMarker || ColonyViewExtras.IsBroken(t));
 
             // Before anything calculates their stats
             foreach (var pawn in map.loadedFullThings.OfType<Pawn>())

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using JetBrains.Annotations;
 using Multiplayer.API;
+using Multiplayer.Client.Colonies;
 using Multiplayer.Client.Util;
 using Multiplayer.Common;
 using Multiplayer.Common.Networking.Packet;
@@ -159,6 +160,8 @@ public static class FactionCreator
         // TODO #587: There may be other only visual ScenParts (e.g., ScenPart_GameStartDialog) that only need to
         // be executed by the local client (the issuer/creator of the new faction).
         PostGameStart(scenario, new HashSet<Type>() { typeof(ScenPart_StartingResearch) });
+
+        ColonyWorldReset.OnColonyStarted(scenario);
 
         // Initialize anomaly. Since the Anomaly comp is currently shared by all players,
         // we need to ensure that any new factions have access to anomaly research if

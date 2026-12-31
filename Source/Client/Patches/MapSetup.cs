@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using HarmonyLib;
+using Multiplayer.Client.Colonies;
 using RimWorld;
 using Verse;
 
@@ -63,9 +64,16 @@ public static class MapSetup
         }
         else
         {
-            startingMapTicks = Find.Maps.Where(m => m != map).Select(m => m.AsyncTime()?.mapTicks).Max() ?? Find.TickManager.TicksGame;
+            var otherMapTicks = Find.Maps.Where(m => m != map && !ColonyView.IsView(m)).Select(m => m.AsyncTime()?.mapTicks).Max();
+            startingMapTicks = otherMapTicks ?? Find.TickManager.TicksGame;
             gameStartAbsTick = Find.TickManager.gameStartAbsTick;
             startingTimeSpeed = TimeSpeed.Paused;
+
+            if (otherMapTicks == null && ColonyGravships.TryGetArrivalTime(map, out var ticks, out var startAbsTick))
+            {
+                startingMapTicks = ticks;
+                gameStartAbsTick = startAbsTick;
+            }
         }
 
         if (!Multiplayer.GameComp.asyncTime)

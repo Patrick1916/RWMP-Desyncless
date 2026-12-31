@@ -94,7 +94,7 @@ namespace Multiplayer.Client.Factions
         private void DoScenarioListEntry(Rect rect, Scenario scen)
         {
             bool flag = curScen == scen;
-            bool warn = warnScenList.ContainsKey(scen.name);
+            bool warn = warnScenList.ContainsKey(scen.name) && !Colonies.ColonySync.Active;
             DrawOptionBackgroundReplacement(rect, flag, warn, warn? warnScenList[scen.name]: null);   
             MouseoverSounds.DoRegion(rect);
             Rect rect2 = rect.ContractedBy(4f);

@@ -61,8 +61,9 @@ public static class ColonyViewHost
 
     public static void Reset() => watched.Clear();
 
+    /// Also the marker for choosing where a gravship lands: whoever gets one is asked to choose
     public static bool IsInFlight(Thing thing) =>
-        thing is Projectile or Skyfaller || thing.def.category == ThingCategory.Mote;
+        thing is Projectile or Skyfaller or GravshipLandingMarker || thing.def.category == ThingCategory.Mote;
 
     public static void Update()
     {

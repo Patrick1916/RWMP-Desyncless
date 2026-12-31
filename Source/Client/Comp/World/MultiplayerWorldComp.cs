@@ -28,6 +28,10 @@ public class MultiplayerWorldComp : IHasSessionData
     public List<int> hostileFrom = new();
     public List<Pawn> awayPawns = new();
 
+    // The clock of the map our gravship last took off from, compared to the world's
+    public int gravshipTickOffset;
+    public int gravshipStartAbsTick;
+
     private int currentFactionId;
 
     public MultiplayerWorldComp(World world)
@@ -49,6 +53,8 @@ public class MultiplayerWorldComp : IHasSessionData
         Scribe_Collections.Look(ref hostileTo, "colonyHostileTo", LookMode.Value);
         Scribe_Collections.Look(ref hostileFrom, "colonyHostileFrom", LookMode.Value);
         Scribe_Collections.Look(ref awayPawns, "colonyAwayPawns", LookMode.Reference);
+        Scribe_Values.Look(ref gravshipTickOffset, "colonyGravshipTickOffset");
+        Scribe_Values.Look(ref gravshipStartAbsTick, "colonyGravshipStartAbsTick");
 
         if (Scribe.mode == LoadSaveMode.PostLoadInit)
         {

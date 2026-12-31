@@ -71,10 +71,27 @@ public static class ColonySync
                 caravan.Destroy();
             }, caravan);
 
+        // They'd land here
+        foreach (var obj in Find.WorldObjects.AllWorldObjects
+                     .Where(o => o is Gravship or TravellingTransporters && o.Faction is { IsPlayer: true }).ToList())
+            TryCleanup(obj.Destroy, obj);
+
+        if (Find.GravshipController is { } controller)
+        {
+            controller.gravship = null;
+            controller.map = null;
+            controller.landingMap = null;
+            controller.landingMarker = null;
+        }
+
+        foreach (var (name, action) in ColonyWorldReset.Steps().ToList())
+            TryCleanup(action, name);
+
         Find.LetterStack.letters.Clear();
         Multiplayer.WorldComp.hostileTo.Clear();
         Multiplayer.WorldComp.hostileFrom.Clear();
         Multiplayer.WorldComp.awayPawns.Clear();
+        Multiplayer.WorldComp.gravshipTickOffset = Multiplayer.WorldComp.gravshipStartAbsTick = 0;
         Find.World.renderer.wantedMode = WorldRenderMode.Planet;
     }
 
