@@ -20,6 +20,9 @@ public record struct ColonyState : IPacketBufferable
     /// Maps other than settlements, see <see cref="ColonyManager.CampIdOffset"/>
     public List<ColonyWorldObject> camps;
 
+    /// What changes the weather and the like around it, also for the others
+    public List<ColonyConditionCauser> conditionCausers;
+
     // Has to fit into a command
     public const int MaxWorldObjects = 200;
     public const int MaxNameLength = 64;
@@ -42,6 +45,11 @@ public record struct ColonyState : IPacketBufferable
             buf.Bind(ref hostileTo, BinderOf.Int(), ColonyManager.MaxSlots);
             buf.Bind(ref camps, BinderOf.Identity<ColonyWorldObject>(), MaxWorldObjects);
         }
+
+        // Missing in worlds from before protocol 1063
+        conditionCausers ??= [];
+        if (buf is not PacketReader || buf.DataRemaining)
+            buf.Bind(ref conditionCausers, BinderOf.Identity<ColonyConditionCauser>(), ColonyConditionCauser.MaxCount);
     }
 
     public byte[] Serialize()

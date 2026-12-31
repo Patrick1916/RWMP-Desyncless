@@ -650,16 +650,25 @@ public class SeparateColoniesTest
         var state = State(FriendFaction);
         var data = state.Serialize();
 
-        // Two empty lists at the end
-        var old = ColonyState.Deserialize(data[..^8]);
+        // Three empty lists at the end
+        var beforeCausers = ColonyState.Deserialize(data[..^4]);
+        Assert.That(beforeCausers.conditionCausers, Is.Empty);
+
+        var old = ColonyState.Deserialize(data[..^12]);
         Assert.That(old.settlements, Is.EqualTo(state.settlements));
-        Assert.That((old.hostileTo.Count, old.camps.Count), Is.EqualTo((0, 0)));
+        Assert.That((old.hostileTo.Count, old.camps.Count, old.conditionCausers.Count), Is.EqualTo((0, 0, 0)));
 
         state.hostileTo = [HostFaction];
         state.camps = [new ColonyWorldObject(1, 2, 3, "Camp")];
+        state.conditionCausers =
+        [
+            new() { id = 4, tile = 5, layer = 0, range = 10, def = "ToxicSpewer", weather = "" },
+            new() { id = 5, tile = 6, layer = 0, range = 8, def = "ClimateAdjuster", weather = "Rain", gender = 1, droneLevel = 2, temperature = -7.5f }
+        ];
         var current = ColonyState.Deserialize(state.Serialize());
         Assert.That(current.hostileTo, Is.EqualTo(state.hostileTo));
         Assert.That(current.camps, Is.EqualTo(state.camps));
+        Assert.That(current.conditionCausers, Is.EqualTo(state.conditionCausers));
     }
 
     [Test]

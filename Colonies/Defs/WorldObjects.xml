@@ -25,4 +25,15 @@
     <expandingIconPriority>60</expandingIconPriority>
   </WorldObjectDef>
 
+  <!-- Something in another player's world that affects its surroundings, like a toxic spewer. -->
+  <WorldObjectDef>
+    <defName>MpColonyCondition</defName>
+    <label>condition causer</label>
+    <description>A place in another player's world that affects everything around it.</description>
+    <worldObjectClass>Multiplayer.Client.Colonies.ColonyConditionMarker</worldObjectClass>
+    <selectable>true</selectable>
+    <expandingIcon>true</expandingIcon>
+    <expandingIconPriority>55</expandingIconPriority>
+  </WorldObjectDef>
+
 </Defs>

@@ -52,4 +52,7 @@
   <MpColonyWaitingFor>Pausiert, bis alle da sind. Es fehlt: {0}</MpColonyWaitingFor>
   <MpWaitForEveryone>Nur gemeinsam spielen</MpWaitForEveryone>
   <MpWaitForEveryoneDesc>Hält die Zeit an, solange ein Spieler mit eigener Kolonie nicht verbunden ist, noch lädt oder seine Kolonie erst gründet. Bauen und Befehle geben geht trotzdem.</MpWaitForEveryoneDesc>
+  <MpColonyConditionLabel>{0} in der Nähe</MpColonyConditionLabel>
+  <MpColonyCondition>In der Welt von {0} ist etwas aufgetaucht, das auch deine Kolonie betrifft: {1} ({2}).\n\nDie Mission dazu hat {0}. Der Effekt endet, sobald der Ort zerstört ist. Ihr könnt ihn gemeinsam angreifen: Sobald {0} die Karte dort betreten hat, kannst du mit deinen Leuten nachkommen.</MpColonyCondition>
+  <MpColonyConditionInspect>Wirkt im Umkreis von {0} Feldern. Du kannst dazukommen, sobald {1} die Karte hier betreten hat.</MpColonyConditionInspect>
 </LanguageData>

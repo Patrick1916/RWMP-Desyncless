@@ -125,7 +125,12 @@ static class OneMapPerTile
 
     static void Postfix(Caravan caravan, Command __result)
     {
-        if (ColonySync.Active && Find.WorldObjects.AllWorldObjects.OfType<ColonyCampMarker>().FirstOrDefault(c => c.Tile == caravan.Tile) is { } camp)
+        if (!ColonySync.Active) return;
+
+        var here = Find.WorldObjects.AllWorldObjects.Where(o => o.Tile == caravan.Tile).ToList();
+        if (here.OfType<ColonyCampMarker>().FirstOrDefault() is { } camp)
             __result?.Disable("MpColonyTileTaken".Translate(camp.Faction.Name));
+        else if (here.OfType<ColonyConditionMarker>().FirstOrDefault() is { } marker)
+            __result?.Disable("MpColonyConditionInspect".Translate(marker.Range, marker.Faction.Name));
     }
 }

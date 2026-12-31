@@ -73,6 +73,12 @@ public static class ColonySync
                 caravan.Destroy();
             }, caravan);
 
+        // They only exist in the other player's world and affect this one from there, see ColonyConditionMarker
+        foreach (var site in Find.WorldObjects.Sites.Where(s => s.parts.Any(p => p.conditionCauser != null)).ToList())
+            TryCleanup(site.Destroy, site);
+        foreach (var marker in Find.WorldObjects.AllWorldObjects.OfType<ColonyConditionMarker>().ToList())
+            TryCleanup(marker.Destroy, marker);
+
         // They'd land here
         foreach (var obj in Find.WorldObjects.AllWorldObjects
                      .Where(o => o is Gravship or TravellingTransporters && o.Faction is { IsPlayer: true }).ToList())
@@ -206,7 +212,8 @@ public static class ColonySync
                 .Select(m => new ColonyWorldObject(
                     SharedIdOf(m), m.Tile.tileId, m.Tile.layerId, Shorten(m.Parent.Label)))
                 .Take(ColonyState.MaxWorldObjects)
-                .ToList()
+                .ToList(),
+            conditionCausers = ColonyConditionMarker.OwnCausers()
         };
     }
 
@@ -259,6 +266,8 @@ public static class ColonySync
             faction,
             (camp, name) => camp.name = name
         );
+
+        ColonyConditionMarker.Apply(state.conditionCausers, faction);
     }
 
     private static void ApplyWorldObjects<T>(List<ColonyWorldObject> wanted, List<T> existing, WorldObjectDef def,
