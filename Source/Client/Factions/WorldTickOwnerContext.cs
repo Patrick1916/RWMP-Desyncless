@@ -38,7 +38,9 @@ static class WorldTickOwnerContext
     }
 
     private static bool IsPlayerFaction(Faction faction) =>
-        faction is { IsPlayer: true } && faction != Multiplayer.WorldComp.spectatorFaction;
+        faction is { IsPlayer: true } && faction != Multiplayer.WorldComp.spectatorFaction &&
+        // Stand-ins for the other players: their ideos and battles are handled in their own worlds
+        !Colonies.ColonySync.IsForeign(faction);
 
     public static bool TryPush(Faction faction)
     {
