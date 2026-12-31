@@ -6,7 +6,9 @@ using System.Collections.Generic;
 using UnityEngine;
 using Verse;
 using RimWorld.Planet;
+using Multiplayer.Client.Colonies;
 using Multiplayer.Client.DebugUi;
+using Multiplayer.Client.Util;
 
 namespace Multiplayer.Client
 {
@@ -84,6 +86,9 @@ namespace Multiplayer.Client
                 );
             }
 
+            if (!TickPatch.Simulating && !TickPatch.Frozen)
+                DrawWaitingForPlayers();
+
             // Add extra space for the left side to avoid overlapping with game notifications.
             DoWidgetList(BtnMargin + BtnHeight + BtnMargin, upperLeftDrawers);
             DoWidgetList(BtnMargin, upperRightDrawers);
@@ -101,6 +106,20 @@ namespace Multiplayer.Client
             }
 
             return Find.Maps.Count > 0;
+        }
+
+        private static void DrawWaitingForPlayers()
+        {
+            if (!ColonySync.Active || Multiplayer.WorldComp is not { WaitingForPlayers: true } comp) return;
+
+            var text = "MpColonyWaitingFor".Translate(comp.waitingFor).ToString();
+            var size = Text.CalcSize(text);
+            // Below the colonist bar
+            var rect = new Rect((UI.screenWidth - size.x) / 2f - 12f, 110f, size.x + 24f, size.y + 10f);
+
+            Widgets.DrawWindowBackground(rect);
+            using (MpStyle.Set(TextAnchor.MiddleCenter))
+                Widgets.Label(rect, text);
         }
 
         private static void DoWidgetList(float y, List<Func<float, float>> widgets)

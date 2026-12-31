@@ -21,6 +21,7 @@ namespace Multiplayer.Common
         public bool asyncTime;
         public bool multifaction;
         public bool separateColonies; // Requires multifaction
+        public bool waitForEveryone = true; // With separateColonies: time stands still while a player with a colony is missing
         public string colonyOwner = ""; // Standalone only: who gets the colony in the initial save. Empty means the first to join.
         public bool debugMode;
         public bool desyncTraces = true;
@@ -65,6 +66,7 @@ namespace Multiplayer.Common
             ScribeLike.Look(ref asyncTime, "asyncTime");
             ScribeLike.Look(ref multifaction, "multifaction");
             ScribeLike.Look(ref separateColonies, "separateColonies");
+            ScribeLike.Look(ref waitForEveryone, "waitForEveryone", true);
             ScribeLike.Look(ref colonyOwner!, "colonyOwner", "");
             ScribeLike.Look(ref debugMode, "debugMode");
             ScribeLike.Look(ref desyncTraces, "desyncTraces", true);
@@ -95,6 +97,7 @@ namespace Multiplayer.Common
             buf.Bind(ref settings.asyncTime);
             buf.Bind(ref settings.multifaction);
             buf.Bind(ref settings.separateColonies);
+            buf.Bind(ref settings.waitForEveryone);
             buf.Bind(ref settings.colonyOwner, maxLength: 256);
             buf.Bind(ref settings.debugMode);
             buf.Bind(ref settings.desyncTraces);

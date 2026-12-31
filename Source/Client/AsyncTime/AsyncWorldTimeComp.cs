@@ -26,6 +26,9 @@ public class AsyncWorldTimeComp : IExposable, ITickable
 
     public float TickRateMultiplier(TimeSpeed speed)
     {
+        if (Multiplayer.WorldComp is { WaitingForPlayers: true })
+            return 0f;
+
         if (Multiplayer.GameComp.asyncTime)
         {
             var enforcePause = Multiplayer.WorldComp.sessionManager.IsAnySessionCurrentlyPausing(null);
@@ -237,6 +240,11 @@ public class AsyncWorldTimeComp : IExposable, ITickable
             if (cmdType == CommandType.ColonyState)
             {
                 ColonySync.ApplyState(ColonyState.Deserialize(cmd.data));
+            }
+
+            if (cmdType == CommandType.ColonyPause)
+            {
+                Multiplayer.WorldComp.waitingFor = data.ReadString();
             }
 
             if (cmdType == CommandType.ColonyTransfer)

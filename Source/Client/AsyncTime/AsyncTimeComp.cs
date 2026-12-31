@@ -22,7 +22,8 @@ namespace Multiplayer.Client
         {
             var comp = map.MpComp();
 
-            var enforcePause = comp.sessionManager.IsAnySessionCurrentlyPausing(map) ||
+            var enforcePause = Multiplayer.WorldComp.WaitingForPlayers ||
+                comp.sessionManager.IsAnySessionCurrentlyPausing(map) ||
                 Multiplayer.WorldComp.sessionManager.IsAnySessionCurrentlyPausing(map);
 
             if (enforcePause)

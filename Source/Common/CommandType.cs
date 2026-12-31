@@ -21,4 +21,5 @@ public enum CommandType : byte
     // Global scope, only with separate colonies
     ColonyState,
     ColonyTransfer,
+    ColonyPause,
 }

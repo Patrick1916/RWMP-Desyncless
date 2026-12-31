@@ -198,7 +198,49 @@ public class ColonyManager(MultiplayerServer server)
     {
         foreach (var player in server.PlayingPlayers)
             Get(player.Username)?.Advance(elapsedMs, player);
+
+        UpdateWaiting();
     }
+
+    /// Players only play together: everybody's time stands still while somebody is missing. It has to be a command,
+    /// because it changes how the colony continues. The clock goes on, so that orders still work.
+    private void UpdateWaiting()
+    {
+        foreach (var player in server.PlayingIngamePlayers)
+        {
+            if (Get(player.Username) is not { HasSnapshot: true } colony) continue;
+
+            // Somebody who is still founding their colony needs their time to go on
+            var waitingFor = server.settings.waitForEveryone && IsFounded(colony)
+                ? string.Join(", ", MissingPlayers(colony))
+                : "";
+
+            if (colony.waitingFor == waitingFor) continue;
+            colony.waitingFor = waitingFor;
+
+            Issue(colony, CommandType.ColonyPause, ScheduledCommand.NoPlayer, new ByteWriter().WriteString(waitingFor).ToArray());
+        }
+    }
+
+    private IEnumerable<string> MissingPlayers(Colony waiting)
+    {
+        // The owner of the initial save hasn't been here yet
+        if (server.IsStandaloneServer && BaseColony == null && server.settings.colonyOwner.Length > 0)
+            yield return server.settings.colonyOwner;
+
+        foreach (var colony in All)
+            if (colony != waiting && IsMissing(colony))
+                yield return colony.username;
+    }
+
+    private bool IsFounded(Colony colony) =>
+        colony.factionId != Colony.NoFaction && colony.factionId != server.worldData.spectatorFactionId;
+
+    /// Whoever is here has to have finished loading and founding their colony. Whoever left without one isn't missed.
+    private bool IsMissing(Colony colony) =>
+        server.GetPlayer(colony.username) is { hasJoined: true } player
+            ? !player.IsPlaying || player.status != PlayerStatus.Playing || !IsFounded(colony)
+            : IsFounded(colony);
 
     public void SendTimeControl()
     {

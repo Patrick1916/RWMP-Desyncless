@@ -171,6 +171,66 @@ public class SeparateColoniesTest
         Assert.That(friend.conn.SentCommands.Last().ticks, Is.EqualTo(510));
     }
 
+    private static List<string> Pauses(RecordingConnection conn) => conn.SentCommands
+        .Where(c => c.type == CommandType.ColonyPause)
+        .Select(c => new ByteReader(c.data).ReadString()).ToList();
+
+    private void Tick() => server.colonies.Tick(MultiplayerServer.StandardTimePerTick);
+
+    [Test]
+    public void EverybodyWaitsForMissingPlayers()
+    {
+        var host = JoinHost();
+        Tick();
+        Assert.That(Pauses(host.conn), Is.EqualTo(new[] { "" }), "Nobody to wait for yet");
+
+        // Founding a colony
+        var friend = Join("friend");
+        Tick();
+        Assert.That(Pauses(host.conn).Last(), Is.EqualTo("friend"));
+        Assert.That(Pauses(friend.conn), Is.EqualTo(new[] { "" }));
+
+        friend.conn.GetState<ServerPlayingState>()!.HandleSetFaction(new ClientSetFactionPacket(friend.player.id, FriendFaction));
+        Tick();
+        Assert.That(Pauses(host.conn).Last(), Is.EqualTo(""));
+
+        server.playerManager.Players.Remove(friend.player);
+        Tick();
+        Tick();
+        Assert.That(Pauses(host.conn), Is.EqualTo(new[] { "", "friend", "", "friend" }));
+        Assert.That(host.colony.clock, Is.EqualTo(505), "Orders still have to work");
+
+        // Loading, then back
+        friend = Join("friend");
+        friend.player.UpdateStatus(PlayerStatus.Simulating);
+        Tick();
+        Assert.That(Pauses(host.conn).Last(), Is.EqualTo("friend"));
+        friend.player.UpdateStatus(PlayerStatus.Playing);
+        Tick();
+        Assert.That(Pauses(host.conn), Is.EqualTo(new[] { "", "friend", "", "friend", "" }));
+    }
+
+    [Test]
+    public void NobodyWaitsForPlayersWithoutAColony()
+    {
+        var host = JoinHost();
+        var friend = Join("friend");
+        server.playerManager.Players.Remove(friend.player);
+        Tick();
+        Assert.That(Pauses(host.conn), Is.EqualTo(new[] { "" }));
+    }
+
+    [Test]
+    public void WaitingCanBeTurnedOff()
+    {
+        server.settings.waitForEveryone = false;
+        var host = JoinHost();
+        var friend = JoinFriend();
+        server.playerManager.Players.Remove(friend.player);
+        Tick();
+        Assert.That(Pauses(host.conn), Is.EqualTo(new[] { "" }));
+    }
+
     [Test]
     public void ClockWaitsForSlowPlayerOnly()
     {

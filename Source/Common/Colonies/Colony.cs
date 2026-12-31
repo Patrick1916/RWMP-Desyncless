@@ -47,6 +47,10 @@ public class Colony(string username, int slot)
     /// Ids of the transfers already received. A sender repeats a transfer when it reconnects and replays its commands.
     public HashSet<string> receivedTransfers = [];
 
+    /// The missing players this colony was last told to wait for, separated by commas. Null when we don't know, like after
+    /// a restart.
+    public string? waitingFor;
+
     public bool HasSnapshot => savedGame != null;
 
     public void AddCommand(ScheduledCommand cmd) => cmds.Add(ScheduledCommand.Serialize(cmd));

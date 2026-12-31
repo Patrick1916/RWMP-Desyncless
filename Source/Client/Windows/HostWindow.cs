@@ -247,6 +247,14 @@ namespace Multiplayer.Client
             MpUI.CheckboxLabeled(entry.Width(CheckboxWidth), $"{"MpSeparateColonies".Translate()}:  ", ref serverSettings.separateColonies, order: ElementOrder.Right, disabled: separateColoniesLocked || !serverSettings.multifaction);
             entry = entry.Down(30);
 
+            // Only play together
+            if (serverSettings.separateColonies)
+            {
+                TooltipHandler.TipRegion(entry.Width(CheckboxWidth), "MpWaitForEveryoneDesc".Translate());
+                MpUI.CheckboxLabeled(entry.Width(CheckboxWidth), $"{"MpWaitForEveryone".Translate()}:  ", ref serverSettings.waitForEveryone, order: ElementOrder.Right);
+                entry = entry.Down(30);
+            }
+
             // Async time
             TooltipHandler.TipRegion(entry.Width(CheckboxWidth), $"{"MpAsyncTimeDesc".Translate()}\n\n{"MpExperimentalFeature".Translate()}");
             MpUI.CheckboxLabeled(entry.Width(CheckboxWidth), $"{"MpAsyncTime".Translate()}:  ", ref serverSettings.asyncTime, order: ElementOrder.Right, disabled: asyncTimeLocked);

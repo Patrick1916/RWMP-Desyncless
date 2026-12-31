@@ -49,4 +49,7 @@
   <MpColonyRecall>Leute zurückrufen</MpColonyRecall>
   <MpColonyRecallDesc>Alle deine Leute auf den Karten dieses Spielers verlassen sie. Wer beim Shuttle steht, fliegt damit ab, die anderen gehen zum Kartenrand. Danach sind sie wieder als Karawane auf der Weltkarte.</MpColonyRecallDesc>
   <MpColonyRecalled>Deine Leute wurden zurückgerufen.</MpColonyRecalled>
+  <MpColonyWaitingFor>Pausiert, bis alle da sind. Es fehlt: {0}</MpColonyWaitingFor>
+  <MpWaitForEveryone>Nur gemeinsam spielen</MpWaitForEveryone>
+  <MpWaitForEveryoneDesc>Hält die Zeit an, solange ein Spieler mit eigener Kolonie nicht verbunden ist, noch lädt oder seine Kolonie erst gründet. Bauen und Befehle geben geht trotzdem.</MpWaitForEveryoneDesc>
 </LanguageData>

@@ -108,6 +108,14 @@ public static class ServerSettingsUI
             order: ElementOrder.Right, disabled: !settings.multifaction);
         entry = entry.Down(30);
 
+        if (settings.separateColonies)
+        {
+            TooltipHandler.TipRegion(entry.Width(CheckboxWidth), "MpWaitForEveryoneDesc".Translate());
+            MpUI.CheckboxLabeled(entry.Width(CheckboxWidth), $"{"MpWaitForEveryone".Translate()}:  ", ref settings.waitForEveryone,
+                order: ElementOrder.Right);
+            entry = entry.Down(30);
+        }
+
         TooltipHandler.TipRegion(entry.Width(CheckboxWidth), $"{"MpAsyncTimeDesc".Translate()}\n\n{"MpExperimentalFeature".Translate()}");
         MpUI.CheckboxLabeled(entry.Width(CheckboxWidth), $"{"MpAsyncTime".Translate()}:  ", ref settings.asyncTime,
             order: ElementOrder.Right, disabled: asyncTimeLocked);

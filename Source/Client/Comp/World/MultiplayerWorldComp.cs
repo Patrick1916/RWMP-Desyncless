@@ -32,6 +32,10 @@ public class MultiplayerWorldComp : IHasSessionData
     public int gravshipTickOffset;
     public int gravshipStartAbsTick;
 
+    // Missing players, time stands still until they're back
+    public string waitingFor = "";
+    public bool WaitingForPlayers => !string.IsNullOrEmpty(waitingFor);
+
     private int currentFactionId;
 
     public MultiplayerWorldComp(World world)
@@ -55,6 +59,7 @@ public class MultiplayerWorldComp : IHasSessionData
         Scribe_Collections.Look(ref awayPawns, "colonyAwayPawns", LookMode.Reference);
         Scribe_Values.Look(ref gravshipTickOffset, "colonyGravshipTickOffset");
         Scribe_Values.Look(ref gravshipStartAbsTick, "colonyGravshipStartAbsTick");
+        Scribe_Values.Look(ref waitingFor, "colonyWaitingFor", "");
 
         if (Scribe.mode == LoadSaveMode.PostLoadInit)
         {

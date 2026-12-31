@@ -60,6 +60,8 @@ public static class ColonySync
                 field.SetValue(Find.UniqueIDsManager,
                     (int)field.GetValue(Find.UniqueIDsManager) % ColonyManager.IdsPerSlot + Slot * ColonyManager.IdsPerSlot);
 
+        Multiplayer.WorldComp.waitingFor = "";
+
         // These belong to the player whose world it was
         foreach (var quest in Find.QuestManager.QuestsListForReading.ToList())
             TryCleanup(() => Find.QuestManager.Remove(quest), quest);
